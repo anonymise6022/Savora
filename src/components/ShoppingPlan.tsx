@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Car, Check, Copy, Footprints, ListPlus, RotateCcw, Route } from "lucide-react";
 import { directionsFor } from "../core/engine/navigation";
 import { AppleMark, GoogleMark } from "./NavigateSheet";
+import { launchMaps } from "./launchMaps";
 import { useApp } from "../state/AppStore";
 import { getIngredient } from "../core/data/ingredients";
 import { Badge, money, Section } from "./ui";
@@ -88,6 +89,10 @@ export function ShoppingPlan() {
           href={links.google}
           target="_blank"
           rel="noreferrer"
+          onClick={(e) => {
+            e.preventDefault();
+            void launchMaps("google", state.location, plan.stops.map((s) => s.store), "driving");
+          }}
           className="inline-flex items-center justify-center gap-2 rounded-xl bg-white px-3 py-2.5 text-[13px] font-semibold text-[#1a1a1a] transition hover:bg-white/90"
           title="Turn-by-turn driving directions with every stop"
         >
@@ -97,6 +102,10 @@ export function ShoppingPlan() {
           href={links.apple[0].url}
           target="_blank"
           rel="noreferrer"
+          onClick={(e) => {
+            e.preventDefault();
+            void launchMaps("apple", state.location, plan.stops.map((s) => s.store), "driving");
+          }}
           className="inline-flex items-center justify-center gap-2 rounded-xl bg-white/12 px-3 py-2.5 text-[13px] font-semibold text-white ring-1 ring-white/20 transition hover:bg-white/20"
           title={plan.stops.length > 1 ? "Apple Maps takes one stop at a time — this opens the first stop" : "Driving directions in Apple Maps"}
         >

@@ -28,6 +28,37 @@ export function appleDirectionsUrl(origin: LatLng, store: Store, mode: NavMode =
   return `https://maps.apple.com/?${p.toString()}`;
 }
 
+export type Platform = "mac" | "ios" | "android" | "windows" | "other";
+
+/** Apple Maps app (Maps.app on macOS / iOS) via the maps:// scheme. */
+export function appleAppUrl(origin: LatLng, store: Store, mode: NavMode = "driving") {
+  return appleDirectionsUrl(origin, store, mode).replace("https://maps.apple.com/", "maps://");
+}
+
+/** Google Maps iOS app scheme; extra stops chain with "+to:". */
+export function googleIosAppUrl(origin: LatLng, stops: Store[], mode: NavMode = "driving") {
+  const daddr = stops.map((s) => ll(s.location)).join("+to:");
+  return `comgooglemaps://?saddr=${ll(origin)}&daddr=${daddr}&directionsmode=${mode}`;
+}
+
+/**
+ * Best way to open directions on this device: the native app's URL when we
+ * can launch one, plus the web URL as the fallback.
+ *  - Apple Maps: Maps.app on macOS/iOS (always installed), web elsewhere.
+ *  - Google Maps: the iOS app if installed (else web); on Android the https
+ *    link itself opens the app; on desktop there's no app, so web.
+ */
+export function launchPlan(app: NavApp, platform: Platform, origin: LatLng, stops: Store[], mode: NavMode = "driving") {
+  if (app === "apple") {
+    const web = appleDirectionsUrl(origin, stops[0], mode);
+    const native = platform === "mac" || platform === "ios" ? appleAppUrl(origin, stops[0], mode) : null;
+    return { native, web, fallbackToWeb: platform === "ios" };
+  }
+  const web = googleDirectionsUrl(origin, stops, mode);
+  const native = platform === "ios" ? googleIosAppUrl(origin, stops, mode) : null;
+  return { native, web, fallbackToWeb: true };
+}
+
 export function directionsFor(origin: LatLng, stops: Store[], mode: NavMode = "driving") {
   return {
     google: googleDirectionsUrl(origin, stops, mode),

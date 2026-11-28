@@ -8,7 +8,7 @@ import { compareStores, packsFor, usedCost, type Comparison, type ShoppingItem }
 import { convertAmount, findCheaperAlternative, itemsForRecipe, planMeals, suggestMeals, type MealPlanResult, type MealSuggestion } from "./engine/planner";
 import { resolveIngredient, resolveRecipe, resolveStore } from "./engine/match";
 import { buildGlance, type GlanceBlock } from "./voice/glance";
-import { directionsFor, type NavApp, type NavMode } from "./engine/navigation";
+import { directionsFor, launchPlan, type NavApp, type NavMode, type Platform } from "./engine/navigation";
 
 export type View = "shop" | "recipe" | "plan";
 
@@ -35,6 +35,8 @@ export interface AppState {
   directoryVersion: number;
   /** Latest "take me there" request; the UI opens the maps app or shows a sheet. */
   navRequest: { app: NavApp | null; mode: NavMode; storeIds: string[]; at: number } | null;
+  /** Device the dashboard runs on (decides app vs web maps links). */
+  platform: Platform;
 }
 
 export const initialState: AppState = {
@@ -57,6 +59,7 @@ export const initialState: AppState = {
   storeKinds: null,
   directoryVersion: 0,
   navRequest: null,
+  platform: "other",
 };
 
 /** Every action — from VoiceOS, a button, or the dev text box — is one of these. */
@@ -458,12 +461,15 @@ export function executeCommand(state: AppState, cmd: Command): { state: AppState
       const where = stops.map((x) => x.name).join(", then ");
       say = `${verb} directions to ${where}${app ? ` in ${app === "apple" ? "Apple Maps" : "Google Maps"}` : ""}. ${stops.length > 1 ? "Google Maps has every stop in one route." : ""}`.trim();
       label = `Directions · ${stops[0].name}`;
+      const chosen = launchPlan(app ?? "google", state.platform, state.location, stops, mode);
       extra.directions = {
         mode,
         stops: stops.map((x) => ({ store: x.name, address: x.address, lat: x.location.lat, lng: x.location.lng })),
         google_maps_url: links.google,
         apple_maps_urls: links.apple,
-        open_this_url: app === "apple" ? links.apple[0].url : links.google,
+        // Native app link when this device has the app (e.g. maps:// → Maps.app on a Mac), else the web link.
+        open_this_url: chosen.native ?? chosen.web,
+        fallback_web_url: chosen.web,
       };
       break;
     }

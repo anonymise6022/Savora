@@ -9,6 +9,7 @@ import type { LatLng, Store } from "../core/types";
 import { KINDS } from "../core/data/storeKinds";
 import type { StoreQuote } from "../core/engine/pricing";
 import { appleDirectionsUrl, googleDirectionsUrl } from "../core/engine/navigation";
+import { launchMaps } from "./launchMaps";
 
 /** Latest user location, read by popup HTML builders. */
 const originRef: { current: LatLng } = { current: { lat: 43.6596, lng: -79.3977 } };
@@ -21,48 +22,78 @@ const money = (n: number) => `$${n.toFixed(2)}`;
  * Colourful "night navigation" palette over the dark base style: deep-blue
  * water, green parks, warm main roads, orange highways, readable labels.
  */
+const ORANGE = "#b86217";
+const GREEN = "#7b8924";
+const TAN = "#d4ba9d";
 const PALETTE: [string, string, unknown][] = [
-  ["background", "background-color", "#18202c"],
-  ["landuse_residential", "fill-color", "#1d2634"],
-  ["landcover_wood", "fill-color", "#1d4630"],
-  ["landuse_park", "fill-color", "#22583a"],
-  ["landcover_glacier", "fill-color", "#22303f"],
-  ["water", "fill-color", "#173f6b"],
-  ["waterway", "line-color", "#2563a3"],
-  ["water_name", "text-color", "#8fc4ff"],
-  ["water_name", "text-halo-color", "#0d1b2c"],
-  ["building", "fill-color", "#273244"],
-  ["building", "fill-outline-color", "#33415a"],
-  ["aeroway-area", "fill-color", "#232c3a"],
-  ["aeroway-runway", "line-color", "#3a4658"],
-  ["road_area_pier", "fill-color", "#2a3444"],
-  ["road_pier", "line-color", "#2a3444"],
-  ["highway_path", "line-color", "#3b4a5e"],
-  ["highway_minor", "line-color", "#3a475b"],
-  ["highway_major_casing", "line-color", "#151b24"],
-  ["highway_major_inner", "line-color", "#a8936a"],
-  ["highway_major_subtle", "line-color", "#6e6250"],
-  ["highway_motorway_casing", "line-color", "#5a3313"],
-  ["highway_motorway_inner", "line-color", "#e8913f"],
-  ["highway_motorway_subtle", "line-color", "#a5642c"],
-  ["railway_transit", "line-color", "#7d6aa8"],
-  ["railway_minor", "line-color", "#5a5f78"],
-  ["railway", "line-color", "#6b6f8c"],
-  ["highway_name_other", "text-color", "#c4cdd8"],
-  ["highway_name_other", "text-halo-color", "#141a23"],
-  ["highway_name_motorway", "text-color", "#ffd9b0"],
-  ["boundary_state", "line-color", "#5d6b85"],
-  ["place_other", "text-color", "#d6dee8"],
-  ["place_suburb", "text-color", "#c9d5e3"],
-  ["place_village", "text-color", "#d6dee8"],
-  ["place_town", "text-color", "#e6edf5"],
-  ["place_city", "text-color", "#f2f6fa"],
-  ["place_city_large", "text-color", "#ffffff"],
-  ["place_suburb", "text-halo-color", "#141a23"],
-  ["place_city", "text-halo-color", "#141a23"],
+  ["background", "background-color", TAN],
+  ["landuse_residential", "fill-color", "#cbad8c"],
+  ["landcover_wood", "fill-color", "#6f7d1e"],
+  ["landuse_park", "fill-color", GREEN],
+  ["landcover_glacier", "fill-color", "#efe6d8"],
+  ["landcover_ice_shelf", "fill-color", "#efe6d8"],
+  ["water", "fill-color", "#4f8fa6"],
+  ["waterway", "line-color", "#4f8fa6"],
+  ["water_name", "text-color", "#103847"],
+  ["water_name", "text-halo-color", "#cfe4ea"],
+  ["building", "fill-color", "#c2a07a"],
+  ["building", "fill-outline-color", "#a8845d"],
+  ["aeroway-area", "fill-color", "#c9b08f"],
+  ["aeroway-taxiway", "line-color", "#e9dccb"],
+  ["aeroway-runway", "line-color", "#efe4d4"],
+  ["road_area_pier", "fill-color", "#e6d6c0"],
+  ["road_pier", "line-color", "#e6d6c0"],
+  ["highway_path", "line-color", "#e9dbc6"],
+  ["highway_minor", "line-color", "#f1e6d6"],
+  ["highway_major_casing", "line-color", "#8a4510"],
+  ["highway_major_inner", "line-color", ORANGE],
+  ["highway_major_subtle", "line-color", "#c98447"],
+  ["highway_motorway_casing", "line-color", "#6b3209"],
+  ["highway_motorway_inner", "line-color", "#a4520f"],
+  ["highway_motorway_subtle", "line-color", ORANGE],
+  ["railway_transit", "line-color", "#7a5c43"],
+  ["railway_transit_dashline", "line-color", "#e9dbc6"],
+  ["railway_minor", "line-color", "#8b6c52"],
+  ["railway_minor_dashline", "line-color", "#e9dbc6"],
+  ["railway", "line-color", "#7a5c43"],
+  ["railway_dashline", "line-color", "#e9dbc6"],
+  ["highway_name_other", "text-color", "#3e2a1a"],
+  ["highway_name_other", "text-halo-color", "#f1e4d2"],
+  ["highway_name_motorway", "text-color", "#fff4e6"],
+  ["boundary_state", "line-color", "#8b6c52"],
+  ["place_other", "text-color", "#3b2716"],
+  ["place_suburb", "text-color", "#4a3220"],
+  ["place_village", "text-color", "#3b2716"],
+  ["place_town", "text-color", "#2e1e10"],
+  ["place_city", "text-color", "#24170b"],
+  ["place_city_large", "text-color", "#1c1108"],
+  ["place_other", "text-halo-color", "#f1e4d2"],
+  ["place_suburb", "text-halo-color", "#f1e4d2"],
+  ["place_village", "text-halo-color", "#f1e4d2"],
+  ["place_town", "text-halo-color", "#f1e4d2"],
+  ["place_city", "text-halo-color", "#f1e4d2"],
+  ["place_city_large", "text-halo-color", "#f1e4d2"],
 ];
 
 export function colorizeMap(map: MLMap) {
+  // The base style only shades a few park classes; add full parks + grass in green.
+  const beforeBuildings = map.getLayer("building") ? "building" : undefined;
+  if (!map.getLayer("merket-grass")) {
+    map.addLayer(
+      {
+        id: "merket-grass",
+        type: "fill",
+        source: "openmaptiles",
+        "source-layer": "landcover",
+        filter: ["in", ["get", "class"], ["literal", ["grass", "farmland", "wood", "wetland"]]],
+        paint: { "fill-color": ["match", ["get", "class"], "wood", "#6f7d1e", "farmland", "#a9a45a", "#8a9a2e"], "fill-opacity": 0.9 },
+      },
+      beforeBuildings,
+    );
+  }
+  if (!map.getLayer("merket-park")) {
+    map.addLayer({ id: "merket-park", type: "fill", source: "openmaptiles", "source-layer": "park", paint: { "fill-color": GREEN, "fill-opacity": 0.92 } }, beforeBuildings);
+  }
   for (const [layer, prop, value] of PALETTE) {
     if (!map.getLayer(layer)) continue;
     try {
@@ -86,7 +117,7 @@ export function add3dBuildings(map: MLMap, visible: boolean) {
       minzoom: 12.5,
       layout: { visibility: visible ? "visible" : "none" },
       paint: {
-        "fill-extrusion-color": ["interpolate", ["linear"], ["coalesce", ["get", "render_height"], 8], 0, "#2a3650", 25, "#36456a", 80, "#4a5a8e", 180, "#6a73b8", 300, "#8f8ad6"],
+        "fill-extrusion-color": ["interpolate", ["linear"], ["coalesce", ["get", "render_height"], 8], 0, "#dcc6a8", 25, "#c9a57c", 80, "#b98a5c", 180, "#a66d3c", 300, "#8f5428"],
         "fill-extrusion-height": ["interpolate", ["linear"], ["zoom"], 12.5, 0, 14, ["coalesce", ["get", "render_height"], 8]],
         "fill-extrusion-base": ["coalesce", ["get", "render_min_height"], 0],
         "fill-extrusion-opacity": 0.9,
@@ -152,8 +183,8 @@ function popupHtml(q: StoreQuote, hasItems: boolean) {
     ${hasItems ? `<div class="mpop-price">${money(q.subtotal)} <span>est. · ${q.available}/${q.total} items</span></div>` : ""}
     <div class="mpop-actions">
       ${hasItems ? `<button data-act="shop" data-id="${q.store.id}">Shop here</button>` : ""}
-      <a href="${googleDirectionsUrl(originRef.current, [q.store], "driving")}" target="_blank" rel="noreferrer">Drive · Google</a>
-      <a href="${appleDirectionsUrl(originRef.current, q.store, "driving")}" target="_blank" rel="noreferrer">Drive · Apple</a>
+      <a href="${googleDirectionsUrl(originRef.current, [q.store], "driving")}" target="_blank" rel="noreferrer" data-act="nav" data-app="google" data-id="${q.store.id}">Drive · Google</a>
+      <a href="${appleDirectionsUrl(originRef.current, q.store, "driving")}" target="_blank" rel="noreferrer" data-act="nav" data-app="apple" data-id="${q.store.id}">Drive · Apple</a>
       <a href="${googleMapsUrl(q.store)}" target="_blank" rel="noreferrer">Info</a>
       <a href="${streetViewUrl(q.store)}" target="_blank" rel="noreferrer">Street View</a>
     </div>
@@ -196,11 +227,11 @@ export function GroceryMap() {
       colorizeMap(map);
       add3dBuildings(map, true);
       map.addSource("radius", { type: "geojson", data: circlePolygon(state.location, state.radiusKm) });
-      map.addLayer({ id: "radius-fill", type: "fill", source: "radius", paint: { "fill-color": "#7cf29c", "fill-opacity": 0.04 } });
-      map.addLayer({ id: "radius-line", type: "line", source: "radius", paint: { "line-color": "#7cf29c", "line-opacity": 0.45, "line-width": 1.2, "line-dasharray": [2, 3] } });
+      map.addLayer({ id: "radius-fill", type: "fill", source: "radius", paint: { "fill-color": "#0f6b66", "fill-opacity": 0.06 } });
+      map.addLayer({ id: "radius-line", type: "line", source: "radius", paint: { "line-color": "#0f5f5a", "line-opacity": 0.75, "line-width": 1.6, "line-dasharray": [2, 3] } });
       map.addSource("route", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
-      map.addLayer({ id: "route-glow", type: "line", source: "route", layout: { "line-join": "round", "line-cap": "round" }, paint: { "line-color": "#7cf29c", "line-width": 12, "line-opacity": 0.14 } });
-      map.addLayer({ id: "route-line", type: "line", source: "route", layout: { "line-join": "round", "line-cap": "round" }, paint: { "line-color": "#7cf29c", "line-width": 4, "line-opacity": 0.95 } });
+      map.addLayer({ id: "route-glow", type: "line", source: "route", layout: { "line-join": "round", "line-cap": "round" }, paint: { "line-color": "#ffffff", "line-width": 9, "line-opacity": 0.9 } });
+      map.addLayer({ id: "route-line", type: "line", source: "route", layout: { "line-join": "round", "line-cap": "round" }, paint: { "line-color": "#0d6e6a", "line-width": 5, "line-opacity": 1 } });
       map.addSource("stores", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
       map.addLayer({
         id: "stores-dot",
@@ -210,8 +241,8 @@ export function GroceryMap() {
           "circle-radius": ["interpolate", ["linear"], ["zoom"], 9, 2.5, 13, 5, 16, 8],
           "circle-color": ["get", "color"],
           "circle-opacity": ["case", ["get", "dim"], 0.35, 0.95],
-          "circle-stroke-color": "#0b0e12",
-          "circle-stroke-width": 1.5,
+          "circle-stroke-color": "#fffaf2",
+          "circle-stroke-width": 1.8,
         },
       });
       map.addLayer({
@@ -220,7 +251,7 @@ export function GroceryMap() {
         source: "stores",
         minzoom: 15,
         layout: { "text-field": ["get", "name"], "text-font": ["Noto Sans Regular"], "text-size": 11, "text-offset": [0, 1.2], "text-anchor": "top", "text-optional": true },
-        paint: { "text-color": "#c8d0d8", "text-halo-color": "#0b0e12", "text-halo-width": 1.4 },
+        paint: { "text-color": "#2e1e10", "text-halo-color": "#f6ecdf", "text-halo-width": 1.6 },
       });
       const popup = new maplibregl.Popup({ closeButton: false, offset: 12, className: "merket-popup", maxWidth: "280px" });
       map.on("mouseenter", "stores-dot", () => (map.getCanvas().style.cursor = "pointer"));
@@ -233,6 +264,13 @@ export function GroceryMap() {
         popup.setLngLat([q.store.location.lng, q.store.location.lat]).setHTML(popupHtml(q, hasItemsRef.current)).addTo(map);
       });
       map.getContainer().addEventListener("click", (ev) => {
+        const nav = (ev.target as HTMLElement).closest("[data-act='nav']") as HTMLElement | null;
+        if (nav?.dataset.id) {
+          ev.preventDefault();
+          const store = quotesRef.current.find((x) => x.store.id === nav.dataset.id)?.store;
+          if (store) void launchMaps(nav.dataset.app === "apple" ? "apple" : "google", originRef.current, [store], "driving");
+          return;
+        }
         const btn = (ev.target as HTMLElement).closest("[data-act='shop']") as HTMLElement | null;
         if (btn?.dataset.id) {
           runRef.current({ tool: "merket_another_store", args: { store: btn.dataset.id } }, "ui");

@@ -67,8 +67,8 @@ export function VoiceLanding() {
       <div className="pointer-events-none absolute inset-0 opacity-90 blur-[1.5px]">
         <BackdropMap center={state.location} />
       </div>
-      <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#0b0f16]/95 via-[#0b0f16]/70 to-[#0b0f16]/10" />
-      <div className="pointer-events-none absolute inset-x-0 bottom-0 h-40 bg-gradient-to-t from-[#0b0f16]/90 to-transparent" />
+      <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#1a130c]/95 via-[#1a130c]/72 to-[#1a130c]/5" />
+      <div className="pointer-events-none absolute inset-x-0 bottom-0 h-40 bg-gradient-to-t from-[#1a130c]/85 to-transparent" />
 
       <header className="relative z-10 flex items-center justify-between px-10 py-7">
         <Logo />

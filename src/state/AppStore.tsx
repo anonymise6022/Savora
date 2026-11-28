@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useMemo, useRef, useState, type ReactNode } from "react";
 import { derive, executeCommand, initialState, type AppState, type Command, type CommandResult, type View } from "../core/state";
+import { detectPlatform } from "../components/launchMaps";
 
 export type CommandSource = "voiceos" | "ui" | "text-fallback";
 
@@ -26,7 +27,7 @@ interface Ctx {
 const AppCtx = createContext<Ctx | null>(null);
 
 export function AppStoreProvider({ children }: { children: ReactNode }) {
-  const [state, setState] = useState<AppState>(initialState);
+  const [state, setState] = useState<AppState>(() => ({ ...initialState, platform: detectPlatform() }));
   const stateRef = useRef(state);
   stateRef.current = state;
   const [activity, setActivity] = useState<ActivityEntry[]>([]);

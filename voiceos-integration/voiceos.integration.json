@@ -379,7 +379,7 @@
     {
       "name": "merket_navigate",
       "title": "Directions to the stores",
-      "description": "Get turn-by-turn directions from the user's location to the stores on their shopping trip in Google Maps or Apple Maps. Use when the user says take me there, drive me to the store, navigate, directions, how do I get there, or open it in Google/Apple Maps. The result includes directions URLs: if the user wants to start navigating, open `open_this_url` (Google Maps handles multi-stop trips; Apple Maps gets one link per store).",
+      "description": "Get turn-by-turn directions from the user's location to the stores on their shopping trip in Google Maps or Apple Maps. Use when the user says take me there, drive me to the store, navigate, directions, how do I get there, or open it in Google/Apple Maps. To start navigation, open `open_this_url` from the result: it is the native maps app link when the device has the app (maps:// launches Apple Maps on a Mac) and otherwise a web link; if it fails to open, open `fallback_web_url` in the browser.",
       "uiCallable": true,
       "hidePermissionToggle": true,
       "inputSchema": {

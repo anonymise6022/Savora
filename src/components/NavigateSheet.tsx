@@ -3,6 +3,7 @@ import { Car, Footprints, Navigation, TrainFront, X } from "lucide-react";
 import { useApp } from "../state/AppStore";
 import { STORE_BY_ID } from "../core/data/stores";
 import { directionsFor, type NavMode } from "../core/engine/navigation";
+import { launchMaps } from "./launchMaps";
 
 /**
  * Shown after "take me there". If a maps app was named we try to open it right
@@ -16,16 +17,18 @@ export function NavigateSheet() {
   const stops = (req?.storeIds ?? []).map((id) => STORE_BY_ID[id]).filter(Boolean);
   const links = stops.length ? directionsFor(state.location, stops, req?.mode ?? "driving") : null;
 
+  // A voice request isn't a click, so browsers may block launching the app;
+  // try once, and keep the sheet up with one-tap buttons either way.
   useEffect(() => {
-    if (!req || !links || tried.current === req.at || !req.app) return;
+    if (!req || !stops.length || tried.current === req.at || !req.app) return;
     tried.current = req.at;
-    const url = req.app === "apple" ? links.apple[0].url : links.google;
-    const win = window.open(url, "_blank");
-    if (win) {
-      win.opener = null;
-      patch({ navRequest: null }); // opened — no need for the sheet
-    }
-  }, [req, links, patch]);
+    void launchMaps(req.app, state.location, stops, req.mode);
+  }, [req, stops, state.location]);
+
+  const open = (app: "google" | "apple") => (e: React.MouseEvent) => {
+    e.preventDefault();
+    void launchMaps(app, state.location, stops, req?.mode ?? "driving").then(() => patch({ navRequest: null }));
+  };
 
   if (!req || !links) return null;
   const close = () => patch({ navRequest: null });
@@ -61,10 +64,10 @@ export function NavigateSheet() {
       </div>
 
       <div className="mt-3 grid grid-cols-2 gap-2">
-        <a href={links.google} target="_blank" rel="noreferrer" onClick={close} className="flex items-center justify-center gap-2 rounded-2xl bg-white px-4 py-3 text-[14px] font-semibold text-[#1a1a1a] hover:bg-white/90">
+        <a href={links.google} target="_blank" rel="noreferrer" onClick={open("google")} className="flex items-center justify-center gap-2 rounded-2xl bg-white px-4 py-3 text-[14px] font-semibold text-[#1a1a1a] hover:bg-white/90">
           <GoogleMark /> Google Maps
         </a>
-        <a href={links.apple[0].url} target="_blank" rel="noreferrer" onClick={close} className="flex items-center justify-center gap-2 rounded-2xl bg-white/12 px-4 py-3 text-[14px] font-semibold text-white ring-1 ring-white/20 hover:bg-white/20">
+        <a href={links.apple[0].url} target="_blank" rel="noreferrer" onClick={open("apple")} className="flex items-center justify-center gap-2 rounded-2xl bg-white/12 px-4 py-3 text-[14px] font-semibold text-white ring-1 ring-white/20 hover:bg-white/20">
           <AppleMark /> Apple Maps
         </a>
       </div>
@@ -79,7 +82,7 @@ export function NavigateSheet() {
         </div>
       )}
       <p className="mt-2 flex items-center gap-1.5 text-[11px] text-white/40">
-        <Navigation className="h-3 w-3" /> Opens turn-by-turn directions from {state.location.label.replace(/ \(demo location\)/, "")}.
+        <Navigation className="h-3 w-3" /> Opens the Maps app if you have it, otherwise the website — directions from {state.location.label.replace(/ \(demo location\)/, "")}.
       </p>
     </div>
   );
