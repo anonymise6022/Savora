@@ -8,6 +8,7 @@
  */
 import type { Command } from "../core/state";
 import { resolveRecipe } from "../core/engine/match";
+import { kindsFromText } from "../core/data/storeKinds";
 
 export function parseTypedRequest(text: string, hasMeal: boolean): Command | null {
   const t = text.toLowerCase().trim();
@@ -16,12 +17,16 @@ export function parseTypedRequest(text: string, hasMeal: boolean): Command | nul
   const budget = money ? Number(money[1] ?? money[2]) : undefined;
   const km = t.match(/(\d+(?:\.\d+)?)\s*(?:km|kilomet)/);
 
-  if (/meal plan|next (three|3|few|two|2|four|4|five|5) days|for the week|days? under/.test(t)) {
+  if (/meal plan|(next )?(three|3|few|two|2|four|4|five|5) days|for the week|days? under/.test(t)) {
     const dm = t.match(/(\d|three|two|four|five)\s*days?/);
     const words: Record<string, number> = { two: 2, three: 3, four: 4, five: 5 };
     const days = dm ? Number(dm[1]) || words[dm[1]] : 3;
     return { tool: "merket_meal_plan", args: { days, budget } };
   }
+  if (/(only|just|show|find|prefer).*(stores?|grocers?|groceries|markets?|supermarkets?)/.test(t) && kindsFromText(t).length && !/another|different/.test(t)) {
+    return { tool: "merket_set_preferences", args: { store_types: [t] } };
+  }
+  if (/any (kind of |type of )?store|all stores/.test(t)) return { tool: "merket_set_preferences", args: { any_store_type: true } };
   if (km || /priorit|cheapest overall|less (time )?driving|closer|closest|less travel|balance/.test(t)) {
     const priority = /less (time )?driving|closer|closest|less travel|quick/.test(t) ? "distance" : /balance/.test(t) ? "balanced" : /cheap/.test(t) ? "price" : undefined;
     if (km || priority) return { tool: "merket_set_preferences", args: { radius_km: km ? Number(km[1]) : undefined, priority } };
@@ -41,6 +46,11 @@ export function parseTypedRequest(text: string, hasMeal: boolean): Command | nul
       const exclude = /(hate|don.?t like|dislike|allergic)/.test(t);
       return { tool: "merket_edit_ingredients", args: exclude ? { exclude: [thing] } : { remove: [thing] } };
     }
+  }
+  if (hasMeal && /(take me|directions|navigate|drive (me )?(there|to)|get me there|how do i get|walk (me )?there|route)/.test(t)) {
+    const app = /apple/.test(t) ? "apple" : /google/.test(t) ? "google" : undefined;
+    const mode = /walk/.test(t) ? "walking" : /transit|bus|subway|ttc/.test(t) ? "transit" : "driving";
+    return { tool: "merket_navigate", args: { app, mode } };
   }
   if (hasMeal && /add everything|add all|shopping list/.test(t)) {
     return { tool: "merket_shopping_list", args: { action: /add/.test(t) ? "add_all" : "show" } };

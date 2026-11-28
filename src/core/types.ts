@@ -1,10 +1,33 @@
 export type LatLng = { lat: number; lng: number };
 
 export type Priority = "price" | "distance" | "balanced";
-export const RADIUS_OPTIONS = [1, 3, 5, 10] as const;
+export const RADIUS_OPTIONS = [1, 3, 5, 10, 25, 50] as const;
 export type RadiusKm = (typeof RADIUS_OPTIONS)[number];
 
 export type Unit = "g" | "ml" | "each";
+
+/**
+ * What kind of shop a store is. Drives which items it carries and how its
+ * prices compare with the provincial average.
+ */
+export type StoreKind =
+  | "discount"
+  | "supermarket"
+  | "premium"
+  | "wholesale"
+  | "asian"
+  | "south_asian"
+  | "middle_eastern"
+  | "caribbean_african"
+  | "latin"
+  | "european"
+  | "produce"
+  | "butcher"
+  | "seafood"
+  | "bulk_health";
+
+/** Specialty groups an ingredient is "best found" at. */
+export type Niche = "asian" | "south_asian" | "middle_eastern" | "caribbean_african" | "latin" | "european";
 
 export interface Ingredient {
   id: string;
@@ -12,8 +35,15 @@ export interface Ingredient {
   /** What you actually buy on the shelf. */
   pack: { label: string; size: number; unit: Unit };
   category: "produce" | "dairy" | "pantry" | "bakery" | "protein" | "frozen" | "spice";
-  /** Reference shelf price (CAD) used to seed simulated store prices. */
+  /** Fallback reference price (CAD) when no official statistic covers the item. */
   basePrice: number;
+  /**
+   * Official Ontario average from Statistics Canada (Table 18-10-0245-01):
+   * pack price = product value × factor.
+   */
+  statcan?: { product: string; factor: number };
+  /** Specialty item usually cheapest/most available at these stores. */
+  niche?: Niche;
   /** Cheaper or dietary substitutes, best first. */
   alternatives?: string[];
   aliases?: string[];
@@ -32,6 +62,9 @@ export interface RecipeIngredient {
 export interface Recipe {
   id: string;
   name: string;
+  /** Native name, e.g. 番茄炒蛋. */
+  nativeName?: string;
+  cuisine: string;
   aliases: string[];
   description: string;
   servings: number;
@@ -53,10 +86,14 @@ export interface Store {
   name: string;
   address: string;
   location: LatLng;
-  /** Overall price index (1 = market average). Used to seed simulated prices. */
-  priceIndex: number;
+  kind: StoreKind;
+  /** e.g. ["Chinese"], ["Korean"], ["Indian", "Halal"]. */
+  cuisines?: string[];
   color: string;
   hours: string;
+  source: "osm" | "overture" | "demo";
+  /** OpenStreetMap object, e.g. "node/123". */
+  osmRef?: string;
 }
 
 export interface StorePrice {
@@ -66,7 +103,7 @@ export interface StorePrice {
   onSale?: boolean;
 }
 
-/** Abstraction so a live retailer API can replace the simulated catalog later. */
+/** Abstraction so a live retailer feed can replace the estimate model later. */
 export interface PriceSource {
   id: string;
   label: string;

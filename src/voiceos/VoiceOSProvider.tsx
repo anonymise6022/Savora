@@ -22,6 +22,7 @@ const TOOLS: ToolName[] = [
   "merket_show_recipe",
   "merket_shopping_list",
   "merket_get_status",
+  "merket_navigate",
 ];
 
 export type BridgeStatus = "connecting" | "offline" | "ready";
@@ -115,4 +116,5 @@ export const TOOL_LABELS: Record<ToolName, string> = {
   merket_show_recipe: "Opening the recipe",
   merket_shopping_list: "Shopping list",
   merket_get_status: "Checking your plan",
+  merket_navigate: "Getting directions",
 };

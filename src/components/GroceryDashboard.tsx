@@ -14,6 +14,7 @@ import { MealPlanner } from "./MealPlanner";
 import { UserPreferences } from "./UserPreferences";
 import { VoiceDock } from "./VoiceDock";
 import { VoiceStatusChip } from "./VoiceStatus";
+import { NavigateSheet } from "./NavigateSheet";
 
 const TABS: { id: View; label: string; icon: typeof ShoppingBasket }[] = [
   { id: "shop", label: "Shop", icon: ShoppingBasket },
@@ -30,7 +31,6 @@ export function GroceryDashboard() {
       <div className="absolute inset-0">
         <GroceryMap />
       </div>
-      <div className="pointer-events-none absolute inset-y-0 left-0 w-[46%] bg-gradient-to-r from-ink/70 to-transparent" />
 
       {/* Sidebar */}
       <aside className="rise absolute bottom-4 left-4 top-4 z-[500] flex w-[clamp(400px,31vw,500px)] flex-col overflow-hidden rounded-[28px] glass">
@@ -75,10 +75,11 @@ export function GroceryDashboard() {
         <div className="pointer-events-auto absolute right-4 top-4">
           <UserPreferences />
         </div>
+        <NavigateSheet />
         <div className="pointer-events-auto absolute bottom-5 left-1/2 w-[min(640px,92%)] -translate-x-1/2">
           <VoiceDock />
         </div>
-        <div className="absolute bottom-6 right-5 hidden text-[10px] text-white/35 xl:block">Simulated prices · demo data · not live inventory</div>
+        <div className="absolute bottom-6 right-5 hidden text-[10px] text-white/35 xl:block">Estimated prices (StatCan Ontario avg × store type) · not live inventory</div>
       </div>
     </div>
   );

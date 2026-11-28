@@ -98,16 +98,27 @@ Tool definitions live only in the manifest; `server.ts` serves them straight fro
 
 ---
 
-## What's real and what's simulated
+## Data: what's real and what's estimated
 
-- **VoiceOS integration:** real. It's a standard VoiceOS integration and passes VoiceOS's `verify.ts`.
-- **Map, GPS, routing:**
-  - Live: Leaflet, Stadia/OSM dark tiles, browser geolocation, and OSRM street routing (straight-line fallback).
-  - If location is denied or you're outside Toronto, Merket falls back to a demo location. You can also pick a neighbourhood manually.
-- **Grocery prices:** **simulated demo estimates**, labelled as such throughout the UI and in every voice response.
-  - Eight Toronto stores (No Frills, FreshCo, Metro, Loblaws, Sobeys, Walmart, Food Basics) at approximate locations.
-  - 38 ingredients, with per-store price indices, weekly "specials", and items some stores don't carry.
-  - Prices sit behind a `PriceSource` interface (`src/core/types.ts`), so a retailer API or flyer feed can replace them without touching the engine.
+| | Source | Status |
+| --- | --- | --- |
+| **Stores** | Every grocery-type shop in Ontario from **OpenStreetMap** (ODbL) merged with **Overture Maps Places** (CDLA-Permissive-2.0): ≈6,000 stores, de-duplicated | Real places |
+| **Store types** | Classified from brand, name and tags: discount, supermarket, premium, warehouse, Asian (Chinese, Korean, Japanese, Filipino, Vietnamese), South Asian, Middle Eastern (Persian, Turkish, Arab, halal), Caribbean and African, Latin, European, produce markets, butchers, bulk and health | Heuristic |
+| **Reference prices** | **Statistics Canada Table 18-10-0245-01**: monthly average retail prices, Ontario (latest month shipped: Sep 2026), for 29 of the 58 ingredients; curated reference estimates for the rest | Official averages |
+| **Per-store prices** | Ontario average × store-type factor (e.g. discount ≈ −10%; South Asian grocers ≈ −38% on spices; Asian grocers ≈ −20% on produce and their specialties) × a small per-store variation | **Estimate, not shelf price** |
+| **Map** | MapLibre GL + OpenFreeMap vector tiles (2D/3D with extruded buildings), OSRM routing, Nominatim place search, Google Maps and Street View links per store | Live |
+
+Every screen and every voice answer says prices are estimates. Real per-store shelf prices need retailer or flyer-data partnerships. The engine reads prices through a `PriceSource` interface (`src/core/types.ts`), so a feed like that drops in without other changes.
+
+Refresh the data:
+
+```bash
+npm run data:prices          # after downloading the StatCan CSV to scripts/.cache (see script header)
+npm run data:stores:osm      # OpenStreetMap via Overpass (slow; retries politely)
+npm run data:stores:overture # Overture Maps via DuckDB (needs: pip install duckdb)
+npm run data:stores          # merge + classify → public/data/ontario-stores.json
+npm run test:directory       # sanity + speed check against the real directory
+```
 
 ### The comparison engine (`src/core/engine/pricing.ts`)
 
@@ -159,6 +170,6 @@ src/components/                VoiceLanding, GroceryDashboard, GroceryMap, MealO
                                IngredientList, StoreComparison, ShoppingPlan, MealPlanner, …
 ```
 
-Stack: React 19, TypeScript, Vite, Tailwind CSS v4, Leaflet/react-leaflet, Lucide, and the MCP TypeScript SDK.
+Stack: React 19, TypeScript, Vite, Tailwind CSS v4, MapLibre GL, Lucide, and the MCP TypeScript SDK.
 
-**Map tiles.** Stadia Maps works without a key on `localhost`. On another domain, register it with Stadia, or the map falls back to Esri Dark Gray automatically.
+**Map tiles.** OpenFreeMap needs no API key on any domain. A Google Maps Platform layer (Photorealistic 3D Tiles) could be added, but it needs an API key with billing.

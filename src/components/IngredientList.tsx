@@ -5,6 +5,8 @@ import { getIngredient } from "../core/data/ingredients";
 import { STORE_BY_ID } from "../core/data/stores";
 import { packsFor } from "../core/engine/pricing";
 import { findCheaperAlternative } from "../core/engine/planner";
+import { basePriceOf } from "../core/data/prices";
+import { KINDS } from "../core/data/storeKinds";
 import { Badge, money, Section } from "./ui";
 
 export function IngredientList() {
@@ -49,18 +51,24 @@ export function IngredientList() {
                   {ing.name}
                   {it.optional && <span className="text-[10.5px] font-normal text-white/35">optional</span>}
                   {it.substitutedFrom && <Badge tone="good">swap</Badge>}
+                  {ing.niche && (
+                    <span className="shrink-0 rounded-full px-1.5 py-px text-[10px] font-semibold" style={{ color: KINDS[ing.niche].color, background: `${KINDS[ing.niche].color}1f` }}>
+                      {KINDS[ing.niche].short}
+                    </span>
+                  )}
                 </div>
                 <div className="truncate text-[11.5px] text-white/45">
                   {it.display} · buy {packs} × {ing.pack.label}
                 </div>
               </div>
-              <div className="shrink-0 text-right">
+              <div className="shrink-0 text-right" title={`${basePriceOf(ing).note}. Ontario reference ${money(basePriceOf(ing).price)}/pack; store price is an estimate.`}>
                 {best ? (
                   <>
                     <div className="tabular text-[14px] font-semibold text-white">{money(best.unitPrice * packs)}</div>
                     <div className="flex items-center justify-end gap-1 text-[10.5px] text-white/45">
                       {best.onSale && <span className="text-amber">sale ·</span>}
-                      {STORE_BY_ID[best.storeId].name}
+                      <span className="max-w-[110px] truncate">{STORE_BY_ID[best.storeId]?.name}</span>
+                      {basePriceOf(ing).source === "statcan" && <span className="text-mint/60" title="Anchored to Statistics Canada">●</span>}
                     </div>
                   </>
                 ) : (

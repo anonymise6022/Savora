@@ -1,12 +1,14 @@
-import type { LatLng, Priority, RadiusKm } from "./types";
+import type { LatLng, Priority, RadiusKm, StoreKind } from "./types";
 import { RADIUS_OPTIONS } from "./types";
-import { DEMO_LOCATION, STORE_BY_ID } from "./data/stores";
+import { DEMO_LOCATION, STORE_BY_ID, DIRECTORY_META } from "./data/stores";
+import { KINDS, kindsFromText } from "./data/storeKinds";
 import { RECIPE_BY_ID, RECIPES } from "./data/recipes";
 import { getIngredient } from "./data/ingredients";
 import { compareStores, packsFor, usedCost, type Comparison, type ShoppingItem } from "./engine/pricing";
 import { convertAmount, findCheaperAlternative, itemsForRecipe, planMeals, suggestMeals, type MealPlanResult, type MealSuggestion } from "./engine/planner";
 import { resolveIngredient, resolveRecipe, resolveStore } from "./engine/match";
 import { buildGlance, type GlanceBlock } from "./voice/glance";
+import { directionsFor, type NavApp, type NavMode } from "./engine/navigation";
 
 export type View = "shop" | "recipe" | "plan";
 
@@ -27,6 +29,12 @@ export interface AppState {
   view: View;
   listSaved: boolean;
   lastSwap: { fromId: string; toId: string; savings: number } | null;
+  /** Only shop at these kinds of store (null = any). */
+  storeKinds: StoreKind[] | null;
+  /** Bumped when the store directory loads, so derived data recomputes. */
+  directoryVersion: number;
+  /** Latest "take me there" request; the UI opens the maps app or shows a sheet. */
+  navRequest: { app: NavApp | null; mode: NavMode; storeIds: string[]; at: number } | null;
 }
 
 export const initialState: AppState = {
@@ -46,20 +54,24 @@ export const initialState: AppState = {
   view: "shop",
   listSaved: false,
   lastSwap: null,
+  storeKinds: null,
+  directoryVersion: 0,
+  navRequest: null,
 };
 
 /** Every action — from VoiceOS, a button, or the dev text box — is one of these. */
 export type Command =
   | { tool: "merket_plan_meal"; args: { meal: string; budget?: number; servings?: number; priority?: Priority } }
   | { tool: "merket_edit_ingredients"; args: { remove?: string[]; exclude?: string[]; add?: string[]; restore?: string[]; check?: string[]; uncheck?: string[]; quantities?: { ingredient: string; packs: number }[] } }
-  | { tool: "merket_set_preferences"; args: { radius_km?: number; priority?: Priority } }
+  | { tool: "merket_set_preferences"; args: { radius_km?: number; priority?: Priority; store_types?: string[] | string; any_store_type?: boolean } }
   | { tool: "merket_cheaper_alternative"; args: { ingredient?: string } }
   | { tool: "merket_another_store"; args: { store?: string; reset?: boolean } }
   | { tool: "merket_suggest_meal"; args: Record<string, never> | { max_extra_cost?: number } }
   | { tool: "merket_meal_plan"; args: { days?: number; budget?: number; meal?: string } }
   | { tool: "merket_show_recipe"; args: { meal?: string } }
   | { tool: "merket_shopping_list"; args: { action?: "show" | "add_all" } }
-  | { tool: "merket_get_status"; args: Record<string, never> };
+  | { tool: "merket_get_status"; args: Record<string, never> }
+  | { tool: "merket_navigate"; args: { app?: NavApp; mode?: NavMode; store?: string } };
 
 export type ToolName = Command["tool"];
 
@@ -82,6 +94,7 @@ export function derive(state: AppState) {
     radiusKm: state.radiusKm,
     priority: state.priority,
     forcedStoreId: state.forcedStoreId,
+    kinds: state.storeKinds,
   });
   const recipe = state.recipeId ? RECIPE_BY_ID[state.recipeId] : null;
   const total = comparison.recommended?.itemsTotal ?? 0;
@@ -128,6 +141,8 @@ function snapshot(state: AppState) {
     excluded_ingredients: state.excluded.map(ingName),
     radius_km: state.radiusKm,
     priority: state.priority,
+    store_types: state.storeKinds?.map((k) => KINDS[k].label) ?? "any",
+    store_directory: DIRECTORY_META.label,
     stores_in_range: comparison.quotes.length,
     estimated_total: total,
     cost_per_serving: Math.round(perServing * 100) / 100,
@@ -141,7 +156,7 @@ function snapshot(state: AppState) {
       has_all_items: q.complete,
       items_available: `${q.available}/${q.total}`,
     })),
-    pricing_note: "Prices are simulated demo estimates, not live store prices.",
+    pricing_note: "Prices are estimates: Statistics Canada Ontario monthly averages adjusted by store type. Not live shelf prices.",
   };
 }
 
@@ -277,13 +292,24 @@ export function executeCommand(state: AppState, cmd: Command): { state: AppState
       let radiusKm = state.radiusKm;
       if (cmd.args.radius_km != null) {
         const r = cmd.args.radius_km;
-        radiusKm = (RADIUS_OPTIONS.find((o) => o >= r) ?? 10) as RadiusKm;
+        radiusKm = (RADIUS_OPTIONS.find((o) => o >= r) ?? 50) as RadiusKm;
         changes.push(`stores within ${radiusKm} km`);
       }
       const priority = cmd.args.priority ?? state.priority;
       if (cmd.args.priority) changes.push(priority === "price" ? "cheapest overall" : priority === "distance" ? "closest stores / least travel" : "best balance of price and distance");
-      if (!changes.length) return fail("Tell me a distance (1, 3, 5 or 10 km) or a priority (price, distance or balanced).");
-      next = { ...state, radiusKm, priority, forcedStoreId: null };
+      let storeKinds = state.storeKinds;
+      if (cmd.args.any_store_type) {
+        storeKinds = null;
+        changes.push("all kinds of stores");
+      } else if (cmd.args.store_types != null) {
+        const raw = Array.isArray(cmd.args.store_types) ? cmd.args.store_types : [cmd.args.store_types];
+        const found = [...new Set(raw.flatMap((t) => (t in KINDS ? [t as StoreKind] : kindsFromText(t))))];
+        if (!found.length) return fail(`I don't know that type of store. Try Asian, South Asian, Middle Eastern, Caribbean, Latin, European, discount, supermarket or produce markets.`);
+        storeKinds = found;
+        changes.push(`only ${found.map((k) => KINDS[k].label.toLowerCase() + "s").join(" and ")}`);
+      }
+      if (!changes.length) return fail("Tell me a distance (1–50 km), a priority (price, distance or balanced), or a type of store.");
+      next = { ...state, radiusKm, priority, storeKinds, forcedStoreId: null };
       const d = derive(next);
       const r = d.comparison.recommended;
       say = `Showing ${changes.join(", ")}. ${d.comparison.quotes.length} store${d.comparison.quotes.length === 1 ? "" : "s"} in range.`;
@@ -344,7 +370,7 @@ export function executeCommand(state: AppState, cmd: Command): { state: AppState
 
     case "merket_suggest_meal": {
       if (!state.items.length) return fail("Ask for a meal first, then I can find another that reuses its ingredients.");
-      const suggestions = suggestMeals({ currentItems: state.items, currentRecipeId: state.recipeId, origin: state.location, radiusKm: state.radiusKm, excluded: state.excluded, priority: state.priority });
+      const suggestions = suggestMeals({ currentItems: state.items, currentRecipeId: state.recipeId, origin: state.location, radiusKm: state.radiusKm, excluded: state.excluded, priority: state.priority, kinds: state.storeKinds });
       if (!suggestions.length) return fail("I couldn't find another meal that reuses these ingredients.");
       next = { ...state, suggestions };
       const top = suggestions[0];
@@ -364,6 +390,7 @@ export function executeCommand(state: AppState, cmd: Command): { state: AppState
         excluded: state.excluded,
         seedRecipeId: seed?.id ?? null,
         priority: state.priority,
+        kinds: state.storeKinds,
       });
       next = {
         ...state,
@@ -409,6 +436,35 @@ export function executeCommand(state: AppState, cmd: Command): { state: AppState
         ? `Added all ${state.items.length} items to your shopping list — ${money(d.total)} at ${r?.stops.map((s) => s.store.name).join(" and ")}.`
         : `${state.items.length} items, ${money(d.total)}. ${r?.stops.map((s) => `At ${s.store.name}: ${s.items.length} items, ${money(s.subtotal)}`).join(". ")}.`;
       label = addAll ? "Saved shopping list" : "Shopping list";
+      break;
+    }
+
+    case "merket_navigate": {
+      if (!state.items.length) return fail("Plan a meal first, then I can give you directions to the stores.");
+      const { comparison } = derive(state);
+      const plan = comparison.recommended;
+      if (!plan) return fail(`No stores within ${state.radiusKm} km to navigate to.`);
+      let stops = plan.stops.map((x) => x.store);
+      if (cmd.args.store) {
+        const hit = resolveStore(cmd.args.store, stops) ?? resolveStore(cmd.args.store, comparison.quotes.map((q) => q.store));
+        if (!hit) return fail(`${cmd.args.store} isn't on your trip.`);
+        stops = [hit];
+      }
+      const mode: NavMode = cmd.args.mode ?? "driving";
+      const links = directionsFor(state.location, stops, mode);
+      const app = cmd.args.app ?? null;
+      next = { ...state, phase: "dashboard", navRequest: { app, mode, storeIds: stops.map((x) => x.id), at: Date.now() } };
+      const verb = mode === "walking" ? "Walking" : mode === "transit" ? "Transit" : "Driving";
+      const where = stops.map((x) => x.name).join(", then ");
+      say = `${verb} directions to ${where}${app ? ` in ${app === "apple" ? "Apple Maps" : "Google Maps"}` : ""}. ${stops.length > 1 ? "Google Maps has every stop in one route." : ""}`.trim();
+      label = `Directions · ${stops[0].name}`;
+      extra.directions = {
+        mode,
+        stops: stops.map((x) => ({ store: x.name, address: x.address, lat: x.location.lat, lng: x.location.lng })),
+        google_maps_url: links.google,
+        apple_maps_urls: links.apple,
+        open_this_url: app === "apple" ? links.apple[0].url : links.google,
+      };
       break;
     }
 

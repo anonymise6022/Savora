@@ -24,7 +24,7 @@ export function buildGlance(tool: ToolName, state: AppState, extra: Record<strin
     type: "header",
     icon: "dollar",
     title: t(recipe ? `${recipe.name} · ${money(total)}` : `Merket · ${money(total)}`),
-    trailing: "Simulated prices",
+    trailing: "Est. prices",
   };
 
   const statsBlock: GlanceBlock = {
@@ -138,6 +138,14 @@ export function buildGlance(tool: ToolName, state: AppState, extra: Record<strin
             { label: "Reuse saves", value: money(p.reuseSavings), tone: "good" },
           ],
         },
+      ];
+    }
+
+    case "merket_navigate": {
+      const d = extra.directions as { mode: string; stops: { store: string; address: string }[] } | undefined;
+      return [
+        { type: "header", icon: "car", title: t(`Directions · ${d?.stops.map((x) => x.store).join(" → ") ?? ""}`), trailing: d?.mode ?? "" },
+        { type: "list", rows: (d?.stops ?? []).slice(0, 3).map((x, i) => ({ icon: "pin", title: t(`${i + 1}. ${x.store}`), subtitle: t(x.address, 80) })) },
       ];
     }
 

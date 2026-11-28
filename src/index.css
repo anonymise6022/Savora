@@ -1,5 +1,4 @@
 @import "tailwindcss";
-@import "leaflet/dist/leaflet.css";
 
 @theme {
   --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, sans-serif;
@@ -30,17 +29,27 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
-/* Glass surfaces */
+/* Glass surfaces — translucent, blurred, with light edge highlights */
 .glass {
-  background: linear-gradient(180deg, rgba(22, 27, 34, 0.78), rgba(12, 15, 20, 0.82));
-  backdrop-filter: blur(28px) saturate(140%);
-  -webkit-backdrop-filter: blur(28px) saturate(140%);
-  border: 1px solid rgba(255, 255, 255, 0.07);
-  box-shadow: 0 30px 80px -20px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.08), transparent 18%),
+    linear-gradient(135deg, rgba(255, 255, 255, 0.14) 0%, rgba(255, 255, 255, 0.05) 38%, rgba(255, 255, 255, 0.02) 100%),
+    rgba(16, 22, 32, 0.42);
+  backdrop-filter: blur(26px) saturate(185%) brightness(1.05);
+  -webkit-backdrop-filter: blur(26px) saturate(185%) brightness(1.05);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow:
+    0 24px 60px -18px rgba(0, 0, 0, 0.55),
+    inset 0 1px 0 rgba(255, 255, 255, 0.28),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.05),
+    inset 1px 0 0 rgba(255, 255, 255, 0.06);
 }
 .glass-soft {
-  background: rgba(255, 255, 255, 0.035);
-  border: 1px solid rgba(255, 255, 255, 0.06);
+  background: linear-gradient(160deg, rgba(255, 255, 255, 0.09), rgba(255, 255, 255, 0.03));
+  border: 1px solid rgba(255, 255, 255, 0.11);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  backdrop-filter: blur(10px) saturate(150%);
+  -webkit-backdrop-filter: blur(10px) saturate(150%);
 }
 .hairline {
   border-color: rgba(255, 255, 255, 0.06);
@@ -139,37 +148,23 @@ body {
   animation: flash 1.4s ease-out;
 }
 
-/* Leaflet theming */
-.leaflet-container {
-  background: #0b0e12;
+/* MapLibre theming */
+.maplibregl-map {
   font-family: var(--font-sans);
+  background: #0b0e12;
 }
-.leaflet-tile-pane {
-  filter: brightness(0.72) contrast(1.05) saturate(0.6);
-}
-.leaflet-control-attribution {
+.maplibregl-ctrl-attrib {
   background: rgba(8, 10, 13, 0.7) !important;
   color: #6b7480 !important;
   font-size: 10px;
-  backdrop-filter: blur(6px);
 }
-.leaflet-control-attribution a {
+.maplibregl-ctrl-attrib a {
   color: #8b95a1 !important;
 }
-.leaflet-control-zoom {
-  border: none !important;
+.maplibregl-ctrl-attrib-button {
+  filter: invert(1) opacity(0.6);
 }
-.leaflet-control-zoom a {
-  background: rgba(16, 20, 26, 0.85) !important;
-  color: #cfd6de !important;
-  border-color: rgba(255, 255, 255, 0.06) !important;
-  backdrop-filter: blur(8px);
-}
-.store-marker {
-  background: none;
-  border: none;
-}
-.pin {
+.mpin {
   display: inline-flex;
   align-items: center;
   gap: 7px;
@@ -182,32 +177,31 @@ body {
   background: rgba(14, 18, 23, 0.92);
   border: 1px solid rgba(255, 255, 255, 0.1);
   box-shadow: 0 10px 24px -8px rgba(0, 0, 0, 0.7);
-  transform: translate(-50%, -50%);
-  transition: transform 0.25s ease;
   cursor: pointer;
+  backdrop-filter: blur(6px);
 }
-.pin:hover {
-  transform: translate(-50%, -50%) scale(1.06);
+.mpin:hover {
+  border-color: rgba(255, 255, 255, 0.3);
 }
-.pin .dot {
+.mpin .dot {
   width: 10px;
   height: 10px;
   border-radius: 999px;
 }
-.pin .price {
+.mpin .price {
   color: #9aa4af;
   font-weight: 500;
 }
-.pin.stop {
+.mpin.stop {
   background: #7cf29c;
   color: #06210f;
   border-color: transparent;
   box-shadow: 0 0 0 6px rgba(124, 242, 156, 0.18), 0 14px 30px -8px rgba(124, 242, 156, 0.45);
 }
-.pin.stop .price {
+.mpin.stop .price {
   color: #0d3a1c;
 }
-.pin .num {
+.mpin .num {
   display: inline-grid;
   place-items: center;
   width: 18px;
@@ -217,35 +211,85 @@ body {
   color: #7cf29c;
   font-size: 11px;
 }
-.pin.dim {
-  opacity: 0.38;
-  font-weight: 500;
-}
-.pin.forced {
+.mpin.forced {
   outline: 2px solid #ffc36b;
 }
-.me {
+.me2 {
   position: relative;
   width: 18px;
   height: 18px;
-  transform: translate(-50%, -50%);
-}
-.me::before {
-  content: "";
-  position: absolute;
-  inset: 0;
   border-radius: 999px;
   background: #5ab0ff;
   border: 3px solid #fff;
   box-shadow: 0 0 0 4px rgba(90, 176, 255, 0.25);
 }
-.me::after {
+.me2::after {
   content: "";
   position: absolute;
-  inset: -14px;
+  inset: -16px;
   border-radius: 999px;
   background: rgba(90, 176, 255, 0.25);
   animation: ring-out 2.4s ease-out infinite;
+}
+.merket-popup .maplibregl-popup-content {
+  background: rgba(14, 18, 23, 0.95);
+  color: #e9eef3;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 16px;
+  padding: 12px 14px;
+  box-shadow: 0 20px 50px -12px rgba(0, 0, 0, 0.8);
+  backdrop-filter: blur(10px);
+}
+.merket-popup .maplibregl-popup-tip {
+  border-top-color: rgba(14, 18, 23, 0.95) !important;
+  border-bottom-color: rgba(14, 18, 23, 0.95) !important;
+}
+.mpop-kind {
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.mpop-name {
+  margin-top: 2px;
+  font-size: 15px;
+  font-weight: 650;
+}
+.mpop-sub {
+  font-size: 11.5px;
+  color: #8b95a1;
+}
+.mpop-price {
+  margin-top: 6px;
+  font-size: 18px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+.mpop-price span {
+  font-size: 11px;
+  font-weight: 500;
+  color: #8b95a1;
+}
+.mpop-actions {
+  margin-top: 8px;
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.mpop-actions a,
+.mpop-actions button {
+  font-size: 11.5px;
+  font-weight: 600;
+  padding: 5px 9px;
+  border-radius: 9px;
+  background: rgba(255, 255, 255, 0.08);
+  color: #e9eef3;
+  text-decoration: none;
+  cursor: pointer;
+}
+.mpop-actions button {
+  background: #7cf29c;
+  color: #06210f;
 }
 
 input[type="range"] {

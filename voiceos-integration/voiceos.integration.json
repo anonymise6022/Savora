@@ -4,35 +4,112 @@
   "version": "1.0.0",
   "name": "Merket",
   "summary": "Turn a meal idea into the cheapest nearby grocery trip.",
-  "description": "Say what you want to cook and Merket finds a beginner-friendly recipe, lists the ingredients, compares basket prices across nearby grocery stores, and plans the cheapest trip on a live map. Keep talking to tweak it: drop ingredients you dislike, change the search radius, find cheaper swaps, switch stores, or plan meals for the week on a budget. Needs the Merket web app open at http://localhost:5173. Prices are simulated demo estimates.",
-  "categories": ["Lifestyle", "Food & Drink", "Productivity"],
-  "supportedPlatforms": ["darwin"],
+  "description": "Say what you want to cook and Merket finds a beginner-friendly recipe, lists the ingredients, compares estimated basket prices across real grocery stores anywhere in Ontario — big chains and niche Chinese, Korean, Indian, Middle Eastern, Caribbean and other grocers — and plans the cheapest trip on a live 2D/3D map. Needs the Merket web app open at http://localhost:5173. Prices are estimates anchored to Statistics Canada Ontario averages.",
+  "categories": [
+    "Lifestyle",
+    "Food & Drink",
+    "Productivity"
+  ],
+  "supportedPlatforms": [
+    "darwin"
+  ],
   "icon": "icon.png",
-  "publisher": { "id": "merket", "name": "Merket" },
-  "runtime": { "kind": "local-mcp", "command": "bun", "args": ["server.ts"] },
-  "auth": { "kind": "none" },
+  "publisher": {
+    "id": "merket",
+    "name": "Merket"
+  },
+  "runtime": {
+    "kind": "local-mcp",
+    "command": "bun",
+    "args": [
+      "server.ts"
+    ]
+  },
+  "auth": {
+    "kind": "none"
+  },
   "permissions": [
-    { "kind": "network", "domains": ["localhost", "127.0.0.1"] }
+    {
+      "kind": "network",
+      "domains": [
+        "localhost",
+        "127.0.0.1"
+      ]
+    }
   ],
   "asr": {
-    "vocabulary": ["Merket", "No Frills", "FreshCo", "Loblaws", "Metro", "Sobeys", "Food Basics", "Walmart", "shakshuka", "quesadillas", "pomodoro", "passata", "bouillon"]
+    "vocabulary": [
+      "Adonis",
+      "Btrust",
+      "Food Basics",
+      "FreshCo",
+      "Galleria",
+      "H Mart",
+      "Iqbal",
+      "Loblaws",
+      "Merket",
+      "Metro",
+      "Nations Fresh Foods",
+      "No Frills",
+      "Oceans",
+      "Sobeys",
+      "T&T",
+      "Walmart",
+      "bouillon",
+      "chana masala",
+      "dal tadka",
+      "doubanjiang",
+      "garam masala",
+      "gochujang",
+      "halal",
+      "kimchi",
+      "mapo tofu",
+      "passata",
+      "pomodoro",
+      "quesadillas",
+      "shakshuka"
+    ]
   },
   "tools": [
     {
       "name": "merket_plan_meal",
       "title": "Plan a meal & cheapest groceries",
-      "description": "Load a recipe for a meal the user wants to cook and price its ingredients across nearby grocery stores, returning the cheapest shopping trip. Use when the user says they want to make/cook/eat a dish, asks how to make something on a budget, or asks where to buy ingredients for a meal nearby (e.g. 'I want to make tomato soup, where can I get the ingredients cheap?'). Pass the dish name as meal. Pass budget only if the user states a dollar amount; set priority 'price' if they stress cheapness.",
+      "description": "Load a recipe for a meal the user wants to cook and price its ingredients across nearby grocery stores, returning the cheapest shopping trip. Use when the user says they want to make/cook/eat a dish, asks how to make something on a budget, or asks where to buy ingredients for a meal nearby (e.g. 'I want to make tomato soup, where can I get the ingredients cheap?'). Pass the dish name as meal. Pass budget only if the user states a dollar amount; set priority 'price' if they stress cheapness. Available meals: Creamy Tomato Soup, Golden Grilled Cheese, Pasta Pomodoro, Veggie Egg Fried Rice, Coconut Chickpea Curry, Red Lentil Soup, Easy Shakshuka, Black Bean Quesadillas, Tomato & Egg Stir-fry (番茄炒蛋), Easy Mapo Tofu (麻婆豆腐), Kimchi Fried Rice, Chana Masala, Dal Tadka.",
       "uiCallable": true,
       "hidePermissionToggle": true,
       "inputSchema": {
         "type": "object",
         "properties": {
-          "meal": { "type": "string", "maxLength": 120, "description": "The dish, as the user said it, e.g. 'tomato soup'." },
-          "budget": { "type": "number", "minimum": 1, "maximum": 1000, "description": "Total grocery budget in dollars, only if stated." },
-          "servings": { "type": "integer", "minimum": 1, "maximum": 12, "description": "Number of servings, only if stated." },
-          "priority": { "type": "string", "enum": ["price", "distance", "balanced"], "description": "price = cheapest overall; distance = least travel; balanced = both." }
+          "meal": {
+            "type": "string",
+            "maxLength": 120,
+            "description": "The dish, as the user said it, e.g. 'tomato soup'."
+          },
+          "budget": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 1000,
+            "description": "Total grocery budget in dollars, only if stated."
+          },
+          "servings": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 12,
+            "description": "Number of servings, only if stated."
+          },
+          "priority": {
+            "type": "string",
+            "enum": [
+              "price",
+              "distance",
+              "balanced"
+            ],
+            "description": "price = cheapest overall; distance = least travel; balanced = both."
+          }
         },
-        "required": ["meal"],
+        "required": [
+          "meal"
+        ],
         "additionalProperties": false
       }
     },
@@ -45,25 +122,75 @@
       "inputSchema": {
         "type": "object",
         "properties": {
-          "remove": { "type": "array", "items": { "type": "string", "maxLength": 60 }, "maxItems": 10, "description": "Ingredients to take off this list only." },
-          "exclude": { "type": "array", "items": { "type": "string", "maxLength": 60 }, "maxItems": 10, "description": "Ingredients the user dislikes or can't eat; removed now and from future meals." },
-          "add": { "type": "array", "items": { "type": "string", "maxLength": 60 }, "maxItems": 10, "description": "Ingredients to add or bring back." },
+          "remove": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 60
+            },
+            "maxItems": 10,
+            "description": "Ingredients to take off this list only."
+          },
+          "exclude": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 60
+            },
+            "maxItems": 10,
+            "description": "Ingredients the user dislikes or can't eat; removed now and from future meals."
+          },
+          "add": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 60
+            },
+            "maxItems": 10,
+            "description": "Ingredients to add or bring back."
+          },
           "quantities": {
             "type": "array",
             "maxItems": 10,
             "items": {
               "type": "object",
               "properties": {
-                "ingredient": { "type": "string", "maxLength": 60 },
-                "packs": { "type": "integer", "minimum": 1, "maximum": 12 }
+                "ingredient": {
+                  "type": "string",
+                  "maxLength": 60
+                },
+                "packs": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 12
+                }
               },
-              "required": ["ingredient", "packs"],
+              "required": [
+                "ingredient",
+                "packs"
+              ],
               "additionalProperties": false
             },
             "description": "Set how many packs/cans/bags to buy."
           },
-          "check": { "type": "array", "items": { "type": "string", "maxLength": 60 }, "maxItems": 20, "description": "Ingredients the user already has or has picked up." },
-          "uncheck": { "type": "array", "items": { "type": "string", "maxLength": 60 }, "maxItems": 20, "description": "Ingredients to un-check." }
+          "check": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 60
+            },
+            "maxItems": 20,
+            "description": "Ingredients the user already has or has picked up."
+          },
+          "uncheck": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "maxLength": 60
+            },
+            "maxItems": 20,
+            "description": "Ingredients to un-check."
+          }
         },
         "additionalProperties": false
       }
@@ -71,14 +198,39 @@
     {
       "name": "merket_set_preferences",
       "title": "Change distance or priority",
-      "description": "Change which stores are considered and how the trip is optimized. Use when the user limits distance ('only stores within 3 km'), or changes what matters: cheapest overall → priority 'price'; less driving / closer / quicker trip → 'distance'; a mix of price and travel → 'balanced'. Radius snaps to 1, 3, 5 or 10 km.",
+      "description": "Change which stores are considered and how the trip is optimized. Use when the user limits distance ('only stores within 3 km', up to 50 km), wants a type of store ('only Asian grocery stores', 'Indian grocers', 'halal stores', 'any store again'), or changes what matters: cheapest overall → priority 'price'; less driving / closer / quicker trip → 'distance'; a mix → 'balanced'. Radius snaps to 1, 3, 5, 10, 25 or 50 km.",
       "uiCallable": true,
       "hidePermissionToggle": true,
       "inputSchema": {
         "type": "object",
         "properties": {
-          "radius_km": { "type": "number", "minimum": 0.5, "maximum": 25, "description": "Maximum distance to stores in kilometres." },
-          "priority": { "type": "string", "enum": ["price", "distance", "balanced"] }
+          "radius_km": {
+            "type": "number",
+            "minimum": 0.5,
+            "maximum": 50,
+            "description": "Maximum distance to stores in kilometres."
+          },
+          "priority": {
+            "type": "string",
+            "enum": [
+              "price",
+              "distance",
+              "balanced"
+            ]
+          },
+          "store_types": {
+            "type": "array",
+            "maxItems": 6,
+            "items": {
+              "type": "string",
+              "maxLength": 40
+            },
+            "description": "Only shop at these kinds of store, as the user said them or as kinds: discount, supermarket, premium, wholesale, asian (Chinese/Korean/Japanese/Filipino/Vietnamese), south_asian (Indian/Pakistani/Sri Lankan), middle_eastern (Persian/Turkish/Arab/halal), caribbean_african, latin, european, produce, butcher, bulk_health."
+          },
+          "any_store_type": {
+            "type": "boolean",
+            "description": "Clear the store-type filter."
+          }
         },
         "additionalProperties": false
       }
@@ -92,7 +244,11 @@
       "inputSchema": {
         "type": "object",
         "properties": {
-          "ingredient": { "type": "string", "maxLength": 60, "description": "The ingredient to replace, if named." }
+          "ingredient": {
+            "type": "string",
+            "maxLength": 60,
+            "description": "The ingredient to replace, if named."
+          }
         },
         "additionalProperties": false
       }
@@ -106,8 +262,15 @@
       "inputSchema": {
         "type": "object",
         "properties": {
-          "store": { "type": "string", "maxLength": 60, "description": "Store or chain name, if named." },
-          "reset": { "type": "boolean", "description": "Return to the recommended plan." }
+          "store": {
+            "type": "string",
+            "maxLength": 60,
+            "description": "Store or chain name, if named."
+          },
+          "reset": {
+            "type": "boolean",
+            "description": "Return to the recommended plan."
+          }
         },
         "additionalProperties": false
       }
@@ -118,8 +281,14 @@
       "description": "Suggest other cheap meals that reuse ingredients already on the shopping list, with the extra cost of each. Use when the user asks for another meal idea, something else to cook with these ingredients, or how to use leftovers.",
       "uiCallable": true,
       "hidePermissionToggle": true,
-      "annotations": { "readOnlyHint": true },
-      "inputSchema": { "type": "object", "properties": {}, "additionalProperties": false }
+      "annotations": {
+        "readOnlyHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
     },
     {
       "name": "merket_meal_plan",
@@ -130,9 +299,23 @@
       "inputSchema": {
         "type": "object",
         "properties": {
-          "days": { "type": "integer", "minimum": 1, "maximum": 5, "description": "Number of days (one dinner per day)." },
-          "budget": { "type": "number", "minimum": 1, "maximum": 1000, "description": "Total budget in dollars, if stated." },
-          "meal": { "type": "string", "maxLength": 120, "description": "A meal the user wants included, if named." }
+          "days": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 5,
+            "description": "Number of days (one dinner per day)."
+          },
+          "budget": {
+            "type": "number",
+            "minimum": 1,
+            "maximum": 1000,
+            "description": "Total budget in dollars, if stated."
+          },
+          "meal": {
+            "type": "string",
+            "maxLength": 120,
+            "description": "A meal the user wants included, if named."
+          }
         },
         "additionalProperties": false
       }
@@ -143,11 +326,17 @@
       "description": "Open the step-by-step beginner recipe for the current meal (or a named one) and read the steps. Use when the user asks how to make it, for the recipe, instructions or steps.",
       "uiCallable": true,
       "hidePermissionToggle": true,
-      "annotations": { "readOnlyHint": true },
+      "annotations": {
+        "readOnlyHint": true
+      },
       "inputSchema": {
         "type": "object",
         "properties": {
-          "meal": { "type": "string", "maxLength": 120, "description": "A different dish, only if the user names one." }
+          "meal": {
+            "type": "string",
+            "maxLength": 120,
+            "description": "A different dish, only if the user names one."
+          }
         },
         "additionalProperties": false
       }
@@ -161,7 +350,13 @@
       "inputSchema": {
         "type": "object",
         "properties": {
-          "action": { "type": "string", "enum": ["show", "add_all"] }
+          "action": {
+            "type": "string",
+            "enum": [
+              "show",
+              "add_all"
+            ]
+          }
         },
         "additionalProperties": false
       }
@@ -172,8 +367,49 @@
       "description": "Read the current meal, ingredients, store comparison and trip without changing anything. Use when the user asks what the total is, which store is cheapest, how far it is, or what's on the list.",
       "uiCallable": true,
       "hidePermissionToggle": true,
-      "annotations": { "readOnlyHint": true },
-      "inputSchema": { "type": "object", "properties": {}, "additionalProperties": false }
+      "annotations": {
+        "readOnlyHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "merket_navigate",
+      "title": "Directions to the stores",
+      "description": "Get turn-by-turn directions from the user's location to the stores on their shopping trip in Google Maps or Apple Maps. Use when the user says take me there, drive me to the store, navigate, directions, how do I get there, or open it in Google/Apple Maps. The result includes directions URLs: if the user wants to start navigating, open `open_this_url` (Google Maps handles multi-stop trips; Apple Maps gets one link per store).",
+      "uiCallable": true,
+      "hidePermissionToggle": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "app": {
+            "type": "string",
+            "enum": [
+              "google",
+              "apple"
+            ],
+            "description": "Which maps app, if the user said one."
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "driving",
+              "walking",
+              "transit"
+            ],
+            "description": "Default driving."
+          },
+          "store": {
+            "type": "string",
+            "maxLength": 60,
+            "description": "Only one store from the trip, if named."
+          }
+        },
+        "additionalProperties": false
+      }
     }
   ]
 }

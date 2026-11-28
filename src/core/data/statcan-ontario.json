@@ -1,0 +1,558 @@
+{
+ "source": "Statistics Canada. Table 18-10-0245-01 Monthly average retail prices for selected products",
+ "url": "https://www150.statcan.gc.ca/t1/tbl1/en/tv.action?pid=1810024501",
+ "geo": "Ontario",
+ "refDate": "2026-09",
+ "products": {
+  "Beef stewing cuts, per kilogram": {
+   "value": 27.36,
+   "refDate": "2026-09",
+   "vector": "v1159447175"
+  },
+  "Beef striploin cuts, per kilogram": {
+   "value": 39.56,
+   "refDate": "2026-09",
+   "vector": "v1159447176"
+  },
+  "Beef top sirloin cuts, per kilogram": {
+   "value": 33.4,
+   "refDate": "2026-09",
+   "vector": "v1159447177"
+  },
+  "Beef rib cuts, per kilogram": {
+   "value": 32.57,
+   "refDate": "2026-09",
+   "vector": "v1353834532"
+  },
+  "Ground beef, per kilogram": {
+   "value": 17.23,
+   "refDate": "2026-09",
+   "vector": "v1159447178"
+  },
+  "Pork loin cuts, per kilogram": {
+   "value": 8.26,
+   "refDate": "2026-09",
+   "vector": "v1159447179"
+  },
+  "Pork rib cuts, per kilogram": {
+   "value": 8.84,
+   "refDate": "2026-09",
+   "vector": "v1159447180"
+  },
+  "Pork shoulder cuts, per kilogram": {
+   "value": 9.43,
+   "refDate": "2026-09",
+   "vector": "v1353834533"
+  },
+  "Whole chicken, per kilogram": {
+   "value": 8.05,
+   "refDate": "2026-09",
+   "vector": "v1159447181"
+  },
+  "Chicken breasts, per kilogram": {
+   "value": 13.58,
+   "refDate": "2026-09",
+   "vector": "v1159447182"
+  },
+  "Chicken thigh, per kilogram": {
+   "value": 13.15,
+   "refDate": "2026-09",
+   "vector": "v1159447183"
+  },
+  "Chicken drumsticks, per kilogram": {
+   "value": 7.92,
+   "refDate": "2026-09",
+   "vector": "v1353834534"
+  },
+  "Bacon, 500 grams": {
+   "value": 6.26,
+   "refDate": "2026-09",
+   "vector": "v1159447184"
+  },
+  "Wieners, 400 grams": {
+   "value": 4.74,
+   "refDate": "2026-09",
+   "vector": "v1159447185"
+  },
+  "Salmon, per kilogram": {
+   "value": 27.84,
+   "refDate": "2026-09",
+   "vector": "v1458870127"
+  },
+  "Shrimp, 300 grams": {
+   "value": 7.34,
+   "refDate": "2026-09",
+   "vector": "v1458870129"
+  },
+  "Canned salmon, 213 grams": {
+   "value": 5.68,
+   "refDate": "2026-09",
+   "vector": "v1353834535"
+  },
+  "Canned tuna, 170 grams": {
+   "value": 1.69,
+   "refDate": "2026-09",
+   "vector": "v1159447186"
+  },
+  "Meatless burgers, 226 grams": {
+   "value": 6.85,
+   "refDate": "2026-09",
+   "vector": "v1458870120"
+  },
+  "Milk, 1 litre": {
+   "value": 3.96,
+   "refDate": "2026-09",
+   "vector": "v1159447187"
+  },
+  "Milk, 2 litres": {
+   "value": 5.93,
+   "refDate": "2026-09",
+   "vector": "v1159447188"
+  },
+  "Milk, 4 litres": {
+   "value": 6.93,
+   "refDate": "2026-09",
+   "vector": "v1159447189"
+  },
+  "Soy milk, 1.89 litres": {
+   "value": 4.32,
+   "refDate": "2026-09",
+   "vector": "v1458870130"
+  },
+  "Nut milk, 1.89 litres": {
+   "value": 4.32,
+   "refDate": "2026-09",
+   "vector": "v1458870121"
+  },
+  "Cream, 1 litre": {
+   "value": 4.63,
+   "refDate": "2026-09",
+   "vector": "v1159447190"
+  },
+  "Butter, 454 grams": {
+   "value": 5.48,
+   "refDate": "2026-09",
+   "vector": "v1159447191"
+  },
+  "Margarine, 907 grams": {
+   "value": 5.64,
+   "refDate": "2026-09",
+   "vector": "v1458870119"
+  },
+  "Block cheese, 500 grams": {
+   "value": 6.87,
+   "refDate": "2026-09",
+   "vector": "v1159447192"
+  },
+  "Yogurt, 500 grams": {
+   "value": 3.84,
+   "refDate": "2026-09",
+   "vector": "v1159447193"
+  },
+  "Eggs, 1 dozen": {
+   "value": 5.02,
+   "refDate": "2026-09",
+   "vector": "v1159447194"
+  },
+  "Apples, per kilogram": {
+   "value": 4.54,
+   "refDate": "2026-09",
+   "vector": "v1159447195"
+  },
+  "Oranges, per kilogram": {
+   "value": 4.29,
+   "refDate": "2026-09",
+   "vector": "v1159447196"
+  },
+  "Oranges, 1.36 kilograms": {
+   "value": 5.27,
+   "refDate": "2026-09",
+   "vector": "v1159447197"
+  },
+  "Bananas, per kilogram": {
+   "value": 1.69,
+   "refDate": "2026-09",
+   "vector": "v1159447198"
+  },
+  "Pears, per kilogram": {
+   "value": 5.45,
+   "refDate": "2026-09",
+   "vector": "v1159447199"
+  },
+  "Lemons, unit": {
+   "value": 1.05,
+   "refDate": "2026-09",
+   "vector": "v1159447200"
+  },
+  "Limes, unit": {
+   "value": 0.71,
+   "refDate": "2026-09",
+   "vector": "v1353834536"
+  },
+  "Grapes, per kilogram": {
+   "value": 6.31,
+   "refDate": "2026-09",
+   "vector": "v1159447201"
+  },
+  "Cantaloupe, unit": {
+   "value": 2.6,
+   "refDate": "2026-09",
+   "vector": "v1159447202"
+  },
+  "Strawberries, 454 grams": {
+   "value": 4.89,
+   "refDate": "2026-09",
+   "vector": "v1458870132"
+  },
+  "Avocado, unit": {
+   "value": 1.95,
+   "refDate": "2026-09",
+   "vector": "v1159447203"
+  },
+  "Potatoes, 4.54 kilograms": {
+   "value": 3.56,
+   "refDate": "2026-09",
+   "vector": "v1159447204"
+  },
+  "Potatoes, per kilogram": {
+   "value": 5.38,
+   "refDate": "2026-09",
+   "vector": "v1353834537"
+  },
+  "Sweet potatoes, per kilogram": {
+   "value": 3.73,
+   "refDate": "2026-09",
+   "vector": "v1353834538"
+  },
+  "Tomatoes, per kilogram": {
+   "value": 4.43,
+   "refDate": "2026-09",
+   "vector": "v1159447205"
+  },
+  "Cabbage, per kilogram": {
+   "value": 2.34,
+   "refDate": "2026-09",
+   "vector": "v1159447206"
+  },
+  "Carrots, 1.36 kilograms": {
+   "value": 3.34,
+   "refDate": "2026-09",
+   "vector": "v1159447207"
+  },
+  "Onions, per kilogram": {
+   "value": 5.59,
+   "refDate": "2026-09",
+   "vector": "v1159447208"
+  },
+  "Onions, 1.36 kilograms": {
+   "value": 4.66,
+   "refDate": "2026-09",
+   "vector": "v1159447209"
+  },
+  "Celery, unit": {
+   "value": 2.6,
+   "refDate": "2026-09",
+   "vector": "v1159447210"
+  },
+  "Cucumber, unit": {
+   "value": 1.36,
+   "refDate": "2026-09",
+   "vector": "v1159447211"
+  },
+  "Mushrooms, 227 grams": {
+   "value": 2.54,
+   "refDate": "2026-09",
+   "vector": "v1159447212"
+  },
+  "Iceberg lettuce, unit": {
+   "value": 2.73,
+   "refDate": "2026-09",
+   "vector": "v1353834539"
+  },
+  "Romaine lettuce, unit": {
+   "value": 2.94,
+   "refDate": "2026-09",
+   "vector": "v1353834540"
+  },
+  "Broccoli, unit": {
+   "value": 2.41,
+   "refDate": "2026-09",
+   "vector": "v1159447213"
+  },
+  "Peppers, per kilogram": {
+   "value": 6.52,
+   "refDate": "2026-09",
+   "vector": "v1159447214"
+  },
+  "Squash, per kilogram": {
+   "value": 3.3,
+   "refDate": "2026-09",
+   "vector": "v1458870131"
+  },
+  "Salad greens, 142 grams": {
+   "value": 4.26,
+   "refDate": "2026-09",
+   "vector": "v1458870126"
+  },
+  "Frozen french fried potatoes, 750 grams": {
+   "value": 3.22,
+   "refDate": "2026-09",
+   "vector": "v1353834541"
+  },
+  "Frozen green beans, 750 grams": {
+   "value": 4.34,
+   "refDate": "2026-09",
+   "vector": "v1353834542"
+  },
+  "Frozen broccoli, 500 grams": {
+   "value": 3.83,
+   "refDate": "2026-09",
+   "vector": "v1353834543"
+  },
+  "Frozen corn, 750 grams": {
+   "value": 3.59,
+   "refDate": "2026-09",
+   "vector": "v1353834544"
+  },
+  "Frozen mixed vegetables, 750 grams": {
+   "value": 4.03,
+   "refDate": "2026-09",
+   "vector": "v1353834545"
+  },
+  "Frozen peas, 750 grams": {
+   "value": 3.65,
+   "refDate": "2026-09",
+   "vector": "v1353834546"
+  },
+  "Frozen pizza, 390 grams": {
+   "value": 4.64,
+   "refDate": "2026-09",
+   "vector": "v1458870113"
+  },
+  "Frozen spinach, 300 grams": {
+   "value": 2.16,
+   "refDate": "2026-09",
+   "vector": "v1458870114"
+  },
+  "Frozen strawberries, 600 grams": {
+   "value": 5.2,
+   "refDate": "2026-09",
+   "vector": "v1458870115"
+  },
+  "White bread, 675 grams": {
+   "value": 3.26,
+   "refDate": "2026-09",
+   "vector": "v1353834547"
+  },
+  "Flatbread and pita, 500 grams": {
+   "value": 3.2,
+   "refDate": "2026-09",
+   "vector": "v1458870112"
+  },
+  "Crackers and crisp breads, 200 grams": {
+   "value": 2.63,
+   "refDate": "2026-09",
+   "vector": "v1458870110"
+  },
+  "Cookies and sweet biscuits, 300 grams": {
+   "value": 3.4,
+   "refDate": "2026-09",
+   "vector": "v1458870109"
+  },
+  "Dry or fresh pasta, 500 grams": {
+   "value": 3.34,
+   "refDate": "2026-09",
+   "vector": "v1353834548"
+  },
+  "Brown rice, 900 grams": {
+   "value": 5.85,
+   "refDate": "2026-09",
+   "vector": "v1458870104"
+  },
+  "White rice, 2 kilograms": {
+   "value": 9.06,
+   "refDate": "2026-09",
+   "vector": "v1458870135"
+  },
+  "Cereal, 400 grams": {
+   "value": 4.08,
+   "refDate": "2026-09",
+   "vector": "v1353834549"
+  },
+  "Wheat flour, 2.5 kilograms": {
+   "value": 5.13,
+   "refDate": "2026-09",
+   "vector": "v1353834550"
+  },
+  "White sugar, 2 kilograms": {
+   "value": 2.63,
+   "refDate": "2026-09",
+   "vector": "v1353834551"
+  },
+  "Apple juice, 2 litres": {
+   "value": 3.76,
+   "refDate": "2026-09",
+   "vector": "v1353834552"
+  },
+  "Orange juice, 2 litres": {
+   "value": 5.98,
+   "refDate": "2026-09",
+   "vector": "v1353834553"
+  },
+  "Roasted or ground coffee, 340 grams": {
+   "value": 9.18,
+   "refDate": "2026-09",
+   "vector": "v1353834554"
+  },
+  "Tea (20 bags)": {
+   "value": 4.34,
+   "refDate": "2026-09",
+   "vector": "v1353834555"
+  },
+  "Ketchup, 1 litre": {
+   "value": 4.68,
+   "refDate": "2026-09",
+   "vector": "v1353834556"
+  },
+  "Vegetable oil, 3 litres": {
+   "value": 8.38,
+   "refDate": "2026-09",
+   "vector": "v1353834557"
+  },
+  "Canola oil, 3 litres": {
+   "value": 10.4,
+   "refDate": "2026-09",
+   "vector": "v1458870108"
+  },
+  "Olive oil, 1 litre": {
+   "value": 10.25,
+   "refDate": "2026-09",
+   "vector": "v1458870122"
+  },
+  "Baby food, 128 millilitres": {
+   "value": 1.53,
+   "refDate": "2026-09",
+   "vector": "v1353834558"
+  },
+  "Infant formula, 900 grams": {
+   "value": 50.76,
+   "refDate": "2026-09",
+   "vector": "v1458870117"
+  },
+  "Peanut butter, 1 kilogram": {
+   "value": 6.01,
+   "refDate": "2026-09",
+   "vector": "v1353834559"
+  },
+  "Mayonnaise, 890 millilitres": {
+   "value": 6.73,
+   "refDate": "2026-09",
+   "vector": "v1353834560"
+  },
+  "Canned baked beans, 398 millilitres": {
+   "value": 1.67,
+   "refDate": "2026-09",
+   "vector": "v1353834561"
+  },
+  "Canned tomatoes, 796 millilitres": {
+   "value": 2.15,
+   "refDate": "2026-09",
+   "vector": "v1353834562"
+  },
+  "Canned soup, 284 millilitres": {
+   "value": 1.29,
+   "refDate": "2026-09",
+   "vector": "v1353834563"
+  },
+  "Canned beans and lentils, 540 millilitres": {
+   "value": 1.72,
+   "refDate": "2026-09",
+   "vector": "v1353834564"
+  },
+  "Canned corn, 341 millilitres": {
+   "value": 1.65,
+   "refDate": "2026-09",
+   "vector": "v1458870105"
+  },
+  "Canned peach, 398 millilitres": {
+   "value": 2.45,
+   "refDate": "2026-09",
+   "vector": "v1458870106"
+  },
+  "Canned pear, 398 millilitres": {
+   "value": 2.71,
+   "refDate": "2026-09",
+   "vector": "v1458870107"
+  },
+  "Dried lentils, 900 grams": {
+   "value": 3.56,
+   "refDate": "2026-09",
+   "vector": "v1353834565"
+  },
+  "Dry beans and legumes, 900 grams": {
+   "value": 3.57,
+   "refDate": "2026-09",
+   "vector": "v1458870111"
+  },
+  "Tofu, 350 grams": {
+   "value": 2.79,
+   "refDate": "2026-09",
+   "vector": "v1458870134"
+  },
+  "Hummus, 227 grams": {
+   "value": 3.71,
+   "refDate": "2026-09",
+   "vector": "v1458870116"
+  },
+  "Salsa, 418 millilitres": {
+   "value": 5.27,
+   "refDate": "2026-09",
+   "vector": "v1458870128"
+  },
+  "Pasta sauce, 650 millilitres": {
+   "value": 3.27,
+   "refDate": "2026-09",
+   "vector": "v1458870123"
+  },
+  "Salad dressing, 475 millilitres": {
+   "value": 3.62,
+   "refDate": "2026-09",
+   "vector": "v1458870125"
+  },
+  "Almonds, 200 grams": {
+   "value": 5.27,
+   "refDate": "2026-09",
+   "vector": "v1458870103"
+  },
+  "Peanuts, 450 grams": {
+   "value": 4.16,
+   "refDate": "2026-09",
+   "vector": "v1458870124"
+  },
+  "Sunflower seeds, 400 grams": {
+   "value": 4.86,
+   "refDate": "2026-09",
+   "vector": "v1458870133"
+  },
+  "Deodorant, 85 grams": {
+   "value": 8.31,
+   "refDate": "2026-09",
+   "vector": "v1353834566"
+  },
+  "Toothpaste, 100 millilitres": {
+   "value": 4.41,
+   "refDate": "2026-09",
+   "vector": "v1353834567"
+  },
+  "Shampoo, 400 millilitres": {
+   "value": 7.31,
+   "refDate": "2026-09",
+   "vector": "v1353834568"
+  },
+  "Laundry detergent, 4.43 litres": {
+   "value": 14,
+   "refDate": "2026-09",
+   "vector": "v1458870118"
+  }
+ }
+}

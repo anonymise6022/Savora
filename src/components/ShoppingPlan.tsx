@@ -1,5 +1,7 @@
 import { useState } from "react";
-import { Car, Check, Copy, Footprints, ListPlus, Navigation, RotateCcw, Route } from "lucide-react";
+import { Car, Check, Copy, Footprints, ListPlus, RotateCcw, Route } from "lucide-react";
+import { directionsFor } from "../core/engine/navigation";
+import { AppleMark, GoogleMark } from "./NavigateSheet";
 import { useApp } from "../state/AppStore";
 import { getIngredient } from "../core/data/ingredients";
 import { Badge, money, Section } from "./ui";
@@ -10,17 +12,11 @@ export function ShoppingPlan() {
   const [copied, setCopied] = useState(false);
   if (!state.items.length || !plan) return null;
 
-  const directionsUrl = () => {
-    const o = `${state.location.lat},${state.location.lng}`;
-    const stops = plan.stops.map((s) => `${s.store.location.lat},${s.store.location.lng}`);
-    const p = new URLSearchParams({ api: "1", origin: o, destination: stops[stops.length - 1], travelmode: plan.mode === "walk" ? "walking" : "driving" });
-    if (stops.length > 1) p.set("waypoints", stops.slice(0, -1).join("|"));
-    return `https://www.google.com/maps/dir/?${p.toString()}`;
-  };
+  const links = directionsFor(state.location, plan.stops.map((s) => s.store), "driving");
 
   const copyList = async () => {
     const text = [
-      `${derived.recipe?.name ?? "Shopping list"} — ${money(plan.itemsTotal)} (simulated estimate)`,
+      `${derived.recipe?.name ?? "Shopping list"} — ${money(plan.itemsTotal)} (estimate — StatCan Ontario avg × store type)`,
       ...plan.stops.flatMap((s) => [``, `${s.store.name} — ${s.store.address}`, ...s.items.map((i) => `☐ ${getIngredient(i.ingredientId).name} ×${i.packs}  ${money(i.total)}`)]),
     ].join("\n");
     await navigator.clipboard.writeText(text).catch(() => {});
@@ -87,23 +83,41 @@ export function ShoppingPlan() {
         </div>
       </div>
 
-      <div className="mt-3 grid grid-cols-3 gap-2">
+      <div className="mt-3 grid grid-cols-2 gap-2">
         <a
-          href={directionsUrl()}
+          href={links.google}
           target="_blank"
           rel="noreferrer"
-          className="col-span-1 inline-flex items-center justify-center gap-1.5 rounded-xl bg-mint px-3 py-2.5 text-[13px] font-semibold text-ink transition hover:brightness-110"
+          className="inline-flex items-center justify-center gap-2 rounded-xl bg-white px-3 py-2.5 text-[13px] font-semibold text-[#1a1a1a] transition hover:bg-white/90"
+          title="Turn-by-turn driving directions with every stop"
         >
-          <Navigation className="h-4 w-4" /> Directions
+          <GoogleMark /> Drive · Google Maps
         </a>
+        <a
+          href={links.apple[0].url}
+          target="_blank"
+          rel="noreferrer"
+          className="inline-flex items-center justify-center gap-2 rounded-xl bg-white/12 px-3 py-2.5 text-[13px] font-semibold text-white ring-1 ring-white/20 transition hover:bg-white/20"
+          title={plan.stops.length > 1 ? "Apple Maps takes one stop at a time — this opens the first stop" : "Driving directions in Apple Maps"}
+        >
+          <AppleMark /> Drive · Apple Maps
+        </a>
+      </div>
+      <div className="mt-2 grid grid-cols-3 gap-2">
+        <button
+          onClick={() => run({ tool: "merket_navigate", args: { mode: "walking" } }, "ui")}
+          className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-white/[0.07] px-3 py-2 text-[12.5px] font-medium text-white/85 ring-1 ring-white/10 hover:bg-white/12"
+        >
+          <Footprints className="h-4 w-4" /> Walk / transit
+        </button>
         <button
           onClick={() => run({ tool: "merket_shopping_list", args: { action: "add_all" } }, "ui")}
-          className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-white/10 px-3 py-2.5 text-[13px] font-medium text-white hover:bg-white/15"
+          className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-white/[0.07] px-3 py-2 text-[12.5px] font-medium text-white/85 ring-1 ring-white/10 hover:bg-white/12"
         >
           {state.listSaved ? <Check className="h-4 w-4 text-mint" /> : <ListPlus className="h-4 w-4" />}
           {state.listSaved ? "Saved" : "Add all"}
         </button>
-        <button onClick={copyList} className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-white/10 px-3 py-2.5 text-[13px] font-medium text-white hover:bg-white/15">
+        <button onClick={copyList} className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-white/[0.07] px-3 py-2 text-[12.5px] font-medium text-white/85 ring-1 ring-white/10 hover:bg-white/12">
           {copied ? <Check className="h-4 w-4 text-mint" /> : <Copy className="h-4 w-4" />}
           {copied ? "Copied" : "Copy"}
         </button>

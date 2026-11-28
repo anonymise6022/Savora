@@ -1,4 +1,4 @@
-import type { LatLng, Priority, PriceSource, Store } from "../types";
+import type { LatLng, Priority, PriceSource, Store, StoreKind } from "../types";
 import { INGREDIENT_BY_ID } from "../data/ingredients";
 import { STORES } from "../data/stores";
 import { SIMULATED_PRICES } from "../data/prices";
@@ -133,6 +133,34 @@ function scorePlan(priority: Priority, itemsTotal: number, tripCost: number, _mi
   }
 }
 
+/**
+ * Choose which stores to try in 1–3 stop combinations: the best single-store
+ * baskets, the nearest stores, and the cheapest source of each item.
+ */
+function pickCandidates(
+  quotes: StoreQuote[],
+  coverable: ShoppingItem[],
+  cheapest: Comparison["cheapestByIngredient"],
+  priority: Priority,
+  forced: string | null,
+): Store[] {
+  if (quotes.length <= MAX_TRIP_CANDIDATES) return quotes.map((q) => q.store);
+  const missPenalty = (q: StoreQuote) =>
+    q.missing.reduce((s, id) => s + (cheapest[id]?.unitPrice ?? 5) * 1.6, 0);
+  const single = (q: StoreQuote) =>
+    priority === "distance" ? q.distanceKm * 10 + missPenalty(q) * 0.2 : q.subtotal + missPenalty(q) + (priority === "price" ? 0.5 : 1) * q.tripCost;
+  const picked = new Map<string, Store>();
+  const add = (s?: Store) => s && picked.size < MAX_TRIP_CANDIDATES && picked.set(s.id, s);
+  if (forced) add(quotes.find((q) => q.store.id === forced)?.store);
+  [...quotes].sort((a, b) => single(a) - single(b)).slice(0, 8).forEach((q) => add(q.store));
+  quotes.slice(0, 3).forEach((q) => add(q.store)); // quotes arrive sorted by distance
+  for (const it of coverable) {
+    const best = cheapest[it.ingredientId];
+    if (best) add(quotes.find((q) => q.store.id === best.storeId)?.store);
+  }
+  return [...picked.values()];
+}
+
 export interface CompareInput {
   items: ShoppingItem[];
   origin: LatLng;
@@ -141,16 +169,29 @@ export interface CompareInput {
   forcedStoreId?: string | null;
   source?: PriceSource;
   stores?: Store[];
+  /** Only consider these kinds of store (e.g. ["asian"]). Null = all. */
+  kinds?: StoreKind[] | null;
 }
+
+/** Max stores considered for multi-stop trips (keeps 1–3 store search fast with thousands of stores). */
+const MAX_TRIP_CANDIDATES = 16;
 
 export function compareStores(input: CompareInput): Comparison {
   const source = input.source ?? SIMULATED_PRICES;
   const allStores = input.stores ?? STORES;
   const items = input.items;
+  const kinds = input.kinds?.length ? new Set(input.kinds) : null;
 
-  const withDist = allStores.map((store) => ({ store, distanceKm: haversineKm(input.origin, store.location) }));
+  const withDist: { store: Store; distanceKm: number }[] = [];
+  for (const store of allStores) {
+    if (kinds && !kinds.has(store.kind) && store.id !== input.forcedStoreId) continue;
+    withDist.push({ store, distanceKm: haversineKm(input.origin, store.location) });
+  }
   const inRange = withDist.filter((s) => s.distanceKm <= input.radiusKm).sort((a, b) => a.distanceKm - b.distanceKm);
-  const outOfRange = withDist.filter((s) => s.distanceKm > input.radiusKm).sort((a, b) => a.distanceKm - b.distanceKm);
+  const outOfRange = withDist
+    .filter((s) => s.distanceKm > input.radiusKm && s.distanceKm < input.radiusKm * 2 + 5)
+    .sort((a, b) => a.distanceKm - b.distanceKm)
+    .slice(0, 40);
 
   const priceOf = (storeId: string, ingredientId: string) => source.getPrice(storeId, ingredientId);
 
@@ -197,7 +238,7 @@ export function compareStores(input: CompareInput): Comparison {
   // Enumerate 1–3 store combinations, assign each item to the cheapest store in the combo.
   const plans: ShoppingPlan[] = [];
   const forced = input.forcedStoreId ?? null;
-  const storesInRange = inRange.map((s) => s.store);
+  const storesInRange = pickCandidates(quotes, coverable, cheapestByIngredient, input.priority, forced);
   for (let k = 1; k <= Math.min(3, storesInRange.length); k++) {
     for (const combo of combinations(storesInRange, k)) {
       if (forced && !combo.some((s) => s.id === forced)) continue;
@@ -311,8 +352,16 @@ export function compareStores(input: CompareInput): Comparison {
 }
 
 /** Quick per-item cheapest-in-range estimate (used by the meal planner & suggestions). */
+let rangeCache: { key: string; stores: Store[] } | null = null;
+/** Stores within a radius (memoized for the last origin/radius/directory). */
+export function storesWithin(origin: LatLng, radiusKm: number): Store[] {
+  const key = `${origin.lat},${origin.lng},${radiusKm},${STORES.length},${STORES[0]?.id}`;
+  if (rangeCache?.key !== key) rangeCache = { key, stores: STORES.filter((s) => haversineKm(origin, s.location) <= radiusKm) };
+  return rangeCache.stores;
+}
+
 export function quickBasketCost(items: ShoppingItem[], origin: LatLng, radiusKm: number, source: PriceSource = SIMULATED_PRICES) {
-  const stores = STORES.filter((s) => haversineKm(origin, s.location) <= radiusKm);
+  const stores = storesWithin(origin, radiusKm);
   let total = 0;
   let missing = 0;
   for (const it of items) {

@@ -37,7 +37,7 @@ export function Badge({ children, tone = "neutral", className }: { children: Rea
 
 export function Stat({ label, value, sub, big }: { label: string; value: ReactNode; sub?: ReactNode; big?: boolean }) {
   return (
-    <div className="rounded-2xl bg-white/[0.035] px-3 py-2.5">
+    <div className="rounded-2xl bg-white/[0.06] px-3 py-2.5 ring-1 ring-white/[0.06]">
       <div className="text-[11px] font-medium text-white/45">{label}</div>
       <div className={clsx("tabular font-semibold tracking-tight text-white", big ? "text-[26px] leading-8" : "text-[17px] leading-6")}>{value}</div>
       {sub && <div className="text-[11px] text-white/45">{sub}</div>}

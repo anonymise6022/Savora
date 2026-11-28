@@ -4,3 +4,4 @@ dist
 *.log
 voiceos-integration/node_modules
 *.tsbuildinfo
+scripts/.cache

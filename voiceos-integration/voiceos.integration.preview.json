@@ -8,20 +8,61 @@
     "merket_set_preferences",
     "merket_cheaper_alternative",
     "merket_another_store",
+    "merket_navigate",
     "merket_shopping_list",
     "merket_show_recipe",
     "merket_meal_plan"
   ],
   "tools": {
-    "merket_plan_meal": { "args": { "meal": "tomato soup", "priority": "price" } },
-    "merket_get_status": { "args": {} },
-    "merket_edit_ingredients": { "args": { "exclude": ["onions"] } },
-    "merket_suggest_meal": { "args": {} },
-    "merket_set_preferences": { "args": { "radius_km": 3, "priority": "price" } },
-    "merket_cheaper_alternative": { "args": {} },
-    "merket_another_store": { "args": {} },
-    "merket_shopping_list": { "args": { "action": "add_all" } },
-    "merket_show_recipe": { "args": {} },
-    "merket_meal_plan": { "args": { "days": 3, "budget": 30 } }
+    "merket_plan_meal": {
+      "args": {
+        "meal": "tomato soup",
+        "priority": "price"
+      }
+    },
+    "merket_get_status": {
+      "args": {}
+    },
+    "merket_edit_ingredients": {
+      "args": {
+        "exclude": [
+          "onions"
+        ]
+      }
+    },
+    "merket_suggest_meal": {
+      "args": {}
+    },
+    "merket_set_preferences": {
+      "args": {
+        "radius_km": 3,
+        "priority": "price"
+      }
+    },
+    "merket_cheaper_alternative": {
+      "args": {}
+    },
+    "merket_another_store": {
+      "args": {}
+    },
+    "merket_shopping_list": {
+      "args": {
+        "action": "add_all"
+      }
+    },
+    "merket_show_recipe": {
+      "args": {}
+    },
+    "merket_meal_plan": {
+      "args": {
+        "days": 3,
+        "budget": 30
+      }
+    },
+    "merket_navigate": {
+      "args": {
+        "mode": "driving"
+      }
+    }
   }
 }

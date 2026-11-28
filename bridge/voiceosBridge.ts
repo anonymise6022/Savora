@@ -16,7 +16,7 @@
 import type { Plugin, Connect } from "vite";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { randomUUID } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { readFileSync, writeFileSync, existsSync, mkdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { Server } from "@modelcontextprotocol/sdk/server/index.js";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
@@ -31,8 +31,25 @@ type AppReply =
 const COMMAND_TIMEOUT_MS = 12_000;
 const HEARTBEAT_FRESH_MS = 15_000;
 /** VoiceOS talks to HTTP MCP servers on demand, so count recent contact as linked. */
-const HTTP_MCP_FRESH_MS = 30 * 60_000;
+const HTTP_MCP_FRESH_MS = 12 * 60 * 60_000;
 const MANIFEST_PATH = fileURLToPath(new URL("../voiceos-integration/voiceos.integration.json", import.meta.url));
+/** Remembers the last VoiceOS contact so a dev-server restart doesn't show "not linked". */
+const LINK_STATE = fileURLToPath(new URL("../node_modules/.cache/merket-voiceos-link.json", import.meta.url));
+function loadLink(): { at: number; info: Record<string, unknown> } {
+  try {
+    return existsSync(LINK_STATE) ? JSON.parse(readFileSync(LINK_STATE, "utf8")) : { at: 0, info: {} };
+  } catch {
+    return { at: 0, info: {} };
+  }
+}
+function saveLink(at: number, info: Record<string, unknown>) {
+  try {
+    mkdirSync(fileURLToPath(new URL("../node_modules/.cache/", import.meta.url)), { recursive: true });
+    writeFileSync(LINK_STATE, JSON.stringify({ at, info }));
+  } catch {
+    /* non-critical */
+  }
+}
 
 function loadTools(): ManifestTool[] {
   return (JSON.parse(readFileSync(MANIFEST_PATH, "utf8")) as { tools: ManifestTool[] }).tools;
@@ -42,13 +59,14 @@ export function voiceosBridge(): Plugin {
   const clients = new Set<ServerResponse>();
   const pending = new Map<string, Pending>();
   let integrationLastSeen = 0;
-  let httpMcpLastSeen = 0;
-  let integrationInfo: Record<string, unknown> = {};
+  const remembered = loadLink();
+  let httpMcpLastSeen = remembered.info.client === "voiceos" ? remembered.at : 0;
+  let integrationInfo: Record<string, unknown> = httpMcpLastSeen ? remembered.info : {};
 
   function status() {
     const now = Date.now();
     const viaStdio = now - integrationLastSeen < HEARTBEAT_FRESH_MS;
-    const viaHttp = now - httpMcpLastSeen < HTTP_MCP_FRESH_MS;
+    const viaHttp = now - httpMcpLastSeen < HTTP_MCP_FRESH_MS && integrationInfo.client === "voiceos";
     return {
       integrationLinked: viaStdio || viaHttp,
       via: viaStdio ? "stdio" : viaHttp ? "http" : null,
@@ -83,6 +101,7 @@ export function voiceosBridge(): Plugin {
     const was = status().integrationLinked;
     httpMcpLastSeen = Date.now();
     integrationInfo = { integration: "com.merket.grocery", transport: "http", client: client ?? integrationInfo.client ?? "unknown" };
+    if (integrationInfo.client === "voiceos") saveLink(httpMcpLastSeen, integrationInfo);
     if (!was) broadcast("status", status());
   }
 

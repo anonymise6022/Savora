@@ -2,15 +2,13 @@ import type { LatLng, Recipe } from "../types";
 import { RECIPES, RECIPE_BY_ID } from "../data/recipes";
 import { INGREDIENT_BY_ID, getIngredient } from "../data/ingredients";
 import { SIMULATED_PRICES } from "../data/prices";
-import { STORES } from "../data/stores";
-import { haversineKm } from "./geo";
-import { compareStores, packsFor, quickBasketCost, type ShoppingItem } from "./pricing";
-import type { Priority } from "../types";
+import { compareStores, packsFor, quickBasketCost, storesWithin, type ShoppingItem } from "./pricing";
+import type { Priority, StoreKind } from "../types";
 
 /** Cost of the actual recommended trip (same engine as the dashboard). */
-function tripTotal(items: ShoppingItem[], o: { origin: LatLng; radiusKm: number; priority?: Priority }) {
+function tripTotal(items: ShoppingItem[], o: { origin: LatLng; radiusKm: number; priority?: Priority; kinds?: StoreKind[] | null }) {
   if (!items.length) return 0;
-  const c = compareStores({ items, origin: o.origin, radiusKm: o.radiusKm, priority: o.priority ?? "price" });
+  const c = compareStores({ items, origin: o.origin, radiusKm: o.radiusKm, priority: o.priority ?? "price", kinds: o.kinds });
   return c.recommended?.itemsTotal ?? quickBasketCost(items, o.origin, o.radiusKm).total;
 }
 
@@ -78,7 +76,7 @@ function combos<T>(arr: T[], k: number): T[][] {
 export function planMeals(opts: PlanOpts): MealPlanResult {
   const pick = (o: PlanOpts) => {
     // Try budget-fitting on the most promising combos and keep the best result.
-    const fitted = planCandidates(o).slice(0, 8).map((p) => fitToBudget(p, o));
+    const fitted = planCandidates(o).slice(0, 4).map((p) => fitToBudget(p, o));
     const under = fitted.filter((p) => p.underBudget).sort((a, b) => b.sharedIngredients.length - a.sharedIngredients.length || a.total - b.total);
     return under[0] ?? fitted.sort((a, b) => a.total - b.total)[0];
   };
@@ -129,6 +127,7 @@ type PlanOpts = {
   excluded: string[];
   seedRecipeId?: string | null;
   priority?: Priority;
+  kinds?: StoreKind[] | null;
   /** Servings per meal; default 2 (dinner + a leftover lunch for one person). */
   servingsPerMeal?: number;
 };
@@ -142,14 +141,24 @@ function planCandidates(opts: PlanOpts): MealPlanResult[] {
   const k = seed ? days - 1 : days;
   const combosList = combos(pool, Math.min(k, pool.length)).map((c) => (seed ? [seed, ...c] : c));
 
-  const scored = combosList.map((combo) => {
-    const lists = combo.map((r) => itemsForRecipe(r, servings, opts.excluded));
-    const items = mergeItems(...lists);
+  // Pass 1: rank every combination with a fast best-price estimate.
+  const quick = combosList
+    .map((combo) => {
+      const lists = combo.map((r) => itemsForRecipe(r, servings, opts.excluded));
+      const items = mergeItems(...lists);
+      const est = quickBasketCost(items, opts.origin, opts.radiusKm).total;
+      const counts = new Map<string, number>();
+      lists.flat().forEach((i) => counts.set(i.ingredientId, (counts.get(i.ingredientId) ?? 0) + 1));
+      const shared = [...counts.entries()].filter(([, n]) => n > 1).map(([id]) => id);
+      return { combo, lists, items, shared, est: est - shared.length * 0.75 };
+    })
+    .sort((a, b) => a.est - b.est)
+    .slice(0, 6);
+
+  // Pass 2: price the finalists on the real trip engine (same numbers as the map).
+  const scored = quick.map(({ combo, lists, items, shared }) => {
     const total = tripTotal(items, opts);
     const separateTotal = round2(lists.reduce((s, l) => s + tripTotal(l, opts), 0));
-    const counts = new Map<string, number>();
-    lists.flat().forEach((i) => counts.set(i.ingredientId, (counts.get(i.ingredientId) ?? 0) + 1));
-    const shared = [...counts.entries()].filter(([, n]) => n > 1).map(([id]) => id);
     const over = opts.budget != null ? Math.max(0, total - opts.budget) : 0;
     // Lower is better: stay under budget, then cheapest, then most shared ingredients.
     const score = over * 10 + total - shared.length * 0.75;
@@ -187,6 +196,7 @@ export function suggestMeals(opts: {
   excluded: string[];
   limit?: number;
   priority?: Priority;
+  kinds?: StoreKind[] | null;
 }): MealSuggestion[] {
   const base = tripTotal(opts.currentItems, opts);
   const have = new Set(opts.currentItems.map((i) => i.ingredientId));
@@ -232,8 +242,7 @@ export function convertAmount(fromId: string, toId: string, amount: number) {
 
 function cheapestInRange(ingredientId: string, origin: LatLng, radiusKm: number) {
   let best: number | null = null;
-  for (const s of STORES) {
-    if (haversineKm(origin, s.location) > radiusKm) continue;
+  for (const s of storesWithin(origin, radiusKm)) {
     const p = SIMULATED_PRICES.getPrice(s.id, ingredientId);
     if (p && (best == null || p.price < best)) best = p.price;
   }

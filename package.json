@@ -10,20 +10,23 @@
     "typecheck": "tsc -b",
     "test:engine": "tsx scripts/engine-smoke.ts",
     "voiceos:install": "cd voiceos-integration && npm install",
-    "voiceos:verify": "cd voiceos-integration && /Applications/VoiceOS.app/Contents/Resources/bun-runtime/bun verify.ts"
+    "voiceos:verify": "cd voiceos-integration && /Applications/VoiceOS.app/Contents/Resources/bun-runtime/bun verify.ts",
+    "data:stores:osm": "node scripts/fetch-ontario-stores.mjs",
+    "data:stores:overture": "python3 scripts/fetch-overture-stores.py",
+    "data:stores": "node scripts/build-stores.mjs",
+    "data:prices": "node scripts/build-statcan-prices.mjs",
+    "test:directory": "tsx scripts/directory-check.ts"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.2",
     "clsx": "^2.1.1",
-    "leaflet": "^1.9.4",
     "lucide-react": "^1.83.0",
+    "maplibre-gl": "^6.20.0",
     "react": "^19.3.1",
-    "react-dom": "^19.3.1",
-    "react-leaflet": "^5.0.0"
+    "react-dom": "^19.3.1"
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.3.5",
-    "@types/leaflet": "^1.9.23",
     "@types/node": "^26.6.11",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
