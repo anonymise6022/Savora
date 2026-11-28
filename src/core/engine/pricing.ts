@@ -1,0 +1,339 @@
+import type { LatLng, Priority, PriceSource, Store } from "../types";
+import { INGREDIENT_BY_ID } from "../data/ingredients";
+import { STORES } from "../data/stores";
+import { SIMULATED_PRICES } from "../data/prices";
+import { haversineKm, ROAD_FACTOR, travelEstimate } from "./geo";
+
+export interface ShoppingItem {
+  ingredientId: string;
+  /** Total amount needed, in the ingredient's pack unit. */
+  amount: number;
+  display: string;
+  optional?: boolean;
+  checked: boolean;
+  packsOverride?: number;
+  recipes: string[];
+  substitutedFrom?: string;
+}
+
+export function packsFor(item: Pick<ShoppingItem, "ingredientId" | "amount" | "packsOverride">): number {
+  if (item.packsOverride != null) return Math.max(1, item.packsOverride);
+  const ing = INGREDIENT_BY_ID[item.ingredientId];
+  return Math.max(1, Math.ceil(item.amount / ing.pack.size - 1e-9));
+}
+
+/** Assumptions for valuing a trip. Shown in the UI so the trade-off is transparent. */
+export const TRIP_COST = {
+  perKm: 0.35, // fuel / transit-equivalent per road km
+  perMinute: 0.25, // value of your time ≈ $15/h
+  perExtraStop: 2.0, // parking, lines, hassle
+};
+
+export interface StoreQuote {
+  store: Store;
+  distanceKm: number;
+  travel: ReturnType<typeof travelEstimate>;
+  lines: { ingredientId: string; packs: number; unitPrice: number; total: number; onSale?: boolean }[];
+  missing: string[];
+  subtotal: number;
+  available: number;
+  total: number;
+  complete: boolean;
+  /** Round-trip value of travel to just this store. */
+  tripCost: number;
+}
+
+export interface PlanStop {
+  store: Store;
+  items: { ingredientId: string; packs: number; unitPrice: number; total: number; onSale?: boolean }[];
+  subtotal: number;
+}
+
+export interface ShoppingPlan {
+  kind: "single" | "split";
+  stops: PlanStop[];
+  itemsTotal: number;
+  routeKm: number;
+  routeMinutes: number;
+  mode: "walk" | "drive";
+  tripCost: number;
+  score: number;
+  /** Items no store in range carries. */
+  unavailable: string[];
+  route: LatLng[];
+}
+
+export interface Comparison {
+  quotes: StoreQuote[];
+  outOfRange: { store: Store; distanceKm: number }[];
+  recommended: ShoppingPlan | null;
+  bestSingle: ShoppingPlan | null;
+  bestSplit: ShoppingPlan | null;
+  splitVerdict: { savings: number; extraMinutes: number; worthIt: boolean; text: string } | null;
+  cheapestByIngredient: Record<string, { storeId: string; unitPrice: number; onSale?: boolean } | null>;
+  priciestCompleteTotal: number | null;
+  savingsVsPriciest: number;
+  priority: Priority;
+  forcedStoreId: string | null;
+  source: { id: string; label: string; isSimulated: boolean };
+}
+
+const round2 = (n: number) => Math.round(n * 100) / 100;
+
+function routeFor(origin: LatLng, stores: Store[]) {
+  // Try every visiting order (≤3 stores ⇒ ≤6 orders) and keep the shortest loop.
+  const perms = permutations(stores);
+  let best = { km: Infinity, order: stores };
+  for (const order of perms) {
+    let km = 0;
+    let prev = origin;
+    for (const s of order) {
+      km += haversineKm(prev, s.location);
+      prev = s.location;
+    }
+    km += haversineKm(prev, origin);
+    if (km < best.km) best = { km, order };
+  }
+  const roadKm = best.km * ROAD_FACTOR;
+  const mode: "walk" | "drive" = roadKm <= 3.2 ? "walk" : "drive";
+  const minutes =
+    mode === "walk"
+      ? Math.round((roadKm / 4.8) * 60) + 4 * stores.length
+      : Math.round((roadKm / 24) * 60) + 6 * stores.length;
+  return { order: best.order, roadKm, minutes, mode };
+}
+
+function permutations<T>(arr: T[]): T[][] {
+  if (arr.length <= 1) return [arr];
+  return arr.flatMap((x, i) => permutations([...arr.slice(0, i), ...arr.slice(i + 1)]).map((p) => [x, ...p]));
+}
+
+function combinations<T>(arr: T[], k: number): T[][] {
+  if (k === 0) return [[]];
+  if (arr.length < k) return [];
+  const [head, ...rest] = arr;
+  return [...combinations(rest, k - 1).map((c) => [head, ...c]), ...combinations(rest, k)];
+}
+
+function tripCostOf(routeKm: number, minutes: number, stops: number) {
+  return routeKm * TRIP_COST.perKm + minutes * TRIP_COST.perMinute + Math.max(0, stops - 1) * TRIP_COST.perExtraStop;
+}
+
+function scorePlan(priority: Priority, itemsTotal: number, tripCost: number, _minutes: number, routeKm: number) {
+  switch (priority) {
+    case "price":
+      // Mostly price, but don't send someone across the city to save a dime.
+      return itemsTotal + 0.5 * tripCost;
+    case "distance":
+      // Least travel: shortest loop wins, price only breaks near-ties.
+      return routeKm * 10 + itemsTotal * 0.05;
+    case "balanced":
+    default:
+      return itemsTotal + tripCost;
+  }
+}
+
+export interface CompareInput {
+  items: ShoppingItem[];
+  origin: LatLng;
+  radiusKm: number;
+  priority: Priority;
+  forcedStoreId?: string | null;
+  source?: PriceSource;
+  stores?: Store[];
+}
+
+export function compareStores(input: CompareInput): Comparison {
+  const source = input.source ?? SIMULATED_PRICES;
+  const allStores = input.stores ?? STORES;
+  const items = input.items;
+
+  const withDist = allStores.map((store) => ({ store, distanceKm: haversineKm(input.origin, store.location) }));
+  const inRange = withDist.filter((s) => s.distanceKm <= input.radiusKm).sort((a, b) => a.distanceKm - b.distanceKm);
+  const outOfRange = withDist.filter((s) => s.distanceKm > input.radiusKm).sort((a, b) => a.distanceKm - b.distanceKm);
+
+  const priceOf = (storeId: string, ingredientId: string) => source.getPrice(storeId, ingredientId);
+
+  // Per-store basket quotes.
+  const quotes: StoreQuote[] = inRange.map(({ store, distanceKm }) => {
+    const lines: StoreQuote["lines"] = [];
+    const missing: string[] = [];
+    for (const it of items) {
+      const p = priceOf(store.id, it.ingredientId);
+      const packs = packsFor(it);
+      if (p) lines.push({ ingredientId: it.ingredientId, packs, unitPrice: p.price, total: round2(p.price * packs), onSale: p.onSale });
+      else missing.push(it.ingredientId);
+    }
+    const subtotal = round2(lines.reduce((s, l) => s + l.total, 0));
+    const travel = travelEstimate(distanceKm);
+    const r = routeFor(input.origin, [store]);
+    return {
+      store,
+      distanceKm,
+      travel,
+      lines,
+      missing,
+      subtotal,
+      available: lines.length,
+      total: items.length,
+      complete: missing.length === 0,
+      tripCost: round2(tripCostOf(r.roadKm, r.minutes, 1)),
+    };
+  });
+
+  // Cheapest individual price per ingredient (within range).
+  const cheapestByIngredient: Comparison["cheapestByIngredient"] = {};
+  for (const it of items) {
+    let best: { storeId: string; unitPrice: number; onSale?: boolean } | null = null;
+    for (const q of quotes) {
+      const l = q.lines.find((x) => x.ingredientId === it.ingredientId);
+      if (l && (!best || l.unitPrice < best.unitPrice)) best = { storeId: q.store.id, unitPrice: l.unitPrice, onSale: l.onSale };
+    }
+    cheapestByIngredient[it.ingredientId] = best;
+  }
+  const unavailable = items.filter((it) => !cheapestByIngredient[it.ingredientId]).map((it) => it.ingredientId);
+  const coverable = items.filter((it) => cheapestByIngredient[it.ingredientId]);
+
+  // Enumerate 1–3 store combinations, assign each item to the cheapest store in the combo.
+  const plans: ShoppingPlan[] = [];
+  const forced = input.forcedStoreId ?? null;
+  const storesInRange = inRange.map((s) => s.store);
+  for (let k = 1; k <= Math.min(3, storesInRange.length); k++) {
+    for (const combo of combinations(storesInRange, k)) {
+      if (forced && !combo.some((s) => s.id === forced)) continue;
+      const stops = new Map<string, PlanStop>(combo.map((s) => [s.id, { store: s, items: [], subtotal: 0 }]));
+      let ok = true;
+      for (const it of coverable) {
+        const packs = packsFor(it);
+        let choice: { store: Store; price: number; onSale?: boolean } | null = null;
+        // With a forced store, buy everything it carries there.
+        const forcedPrice = forced ? priceOf(forced, it.ingredientId) : null;
+        if (forced && forcedPrice) {
+          choice = { store: stops.get(forced)!.store, price: forcedPrice.price, onSale: forcedPrice.onSale };
+        } else {
+          for (const s of combo) {
+            const p = priceOf(s.id, it.ingredientId);
+            if (p && (!choice || p.price < choice.price)) choice = { store: s, price: p.price, onSale: p.onSale };
+          }
+        }
+        if (!choice) {
+          ok = false;
+          break;
+        }
+        const stop = stops.get(choice.store.id)!;
+        stop.items.push({ ingredientId: it.ingredientId, packs, unitPrice: choice.price, total: round2(choice.price * packs), onSale: choice.onSale });
+      }
+      if (!ok) continue;
+      const used = [...stops.values()].filter((s) => s.items.length > 0);
+      if (used.length !== combo.length) continue; // a store that buys nothing isn't a real stop
+      for (const s of used) s.subtotal = round2(s.items.reduce((a, b) => a + b.total, 0));
+      const r = routeFor(input.origin, used.map((s) => s.store));
+      const orderedStops = r.order.map((st) => used.find((u) => u.store.id === st.id)!);
+      const itemsTotal = round2(used.reduce((a, s) => a + s.subtotal, 0));
+      const tripCost = round2(tripCostOf(r.roadKm, r.minutes, used.length));
+      plans.push({
+        kind: used.length === 1 ? "single" : "split",
+        stops: orderedStops,
+        itemsTotal,
+        routeKm: round2(r.roadKm),
+        routeMinutes: r.minutes,
+        mode: r.mode,
+        tripCost,
+        score: scorePlan(input.priority, itemsTotal, tripCost, r.minutes, r.roadKm),
+        unavailable,
+        route: [input.origin, ...r.order.map((s) => s.location), input.origin],
+      });
+    }
+  }
+
+  plans.sort((a, b) => a.score - b.score);
+  const recommended = plans[0] ?? null;
+  const bestSingle = plans.find((p) => p.kind === "single") ?? null;
+  const bestSplit = plans.find((p) => p.kind === "split") ?? null;
+
+  // Would splitting the trip actually be worth it?
+  let splitVerdict: Comparison["splitVerdict"] = null;
+  const cheapestSplit = [...plans].filter((p) => p.kind === "split").sort((a, b) => a.itemsTotal - b.itemsTotal)[0];
+  if (bestSingle && cheapestSplit) {
+    const savings = round2(bestSingle.itemsTotal - cheapestSplit.itemsTotal);
+    const extraMinutes = cheapestSplit.routeMinutes - bestSingle.routeMinutes;
+    // Judge the extra trip with the same weighting as the active priority.
+    const worthIt = savings > 0.01 && cheapestSplit.score < bestSingle.score;
+    const lens = input.priority === "price" ? " on a price-first trip" : input.priority === "distance" ? " when travel time matters most" : "";
+    const names = cheapestSplit.stops.map((s) => s.store.name).join(" + ");
+    splitVerdict = {
+      savings,
+      extraMinutes,
+      worthIt,
+      text:
+        savings <= 0.01
+          ? `Splitting stores saves nothing — one stop is best.`
+          : worthIt
+            ? `Splitting between ${names} saves $${savings.toFixed(2)} for ~${Math.max(0, extraMinutes)} extra min — worth it${lens}.`
+            : `Splitting between ${names} saves only $${savings.toFixed(2)} but adds ~${Math.max(0, extraMinutes)} min — not worth the extra trip${lens}.`,
+    };
+  } else if (!bestSingle && cheapestSplit) {
+    splitVerdict = {
+      savings: 0,
+      extraMinutes: 0,
+      worthIt: true,
+      text: `No single store nearby carries everything, so this trip needs ${cheapestSplit.stops.length} stops.`,
+    };
+  }
+
+  // Sort quotes by the active priority for display.
+  const sortedQuotes = [...quotes].sort((a, b) => {
+    if (input.priority === "distance") return a.distanceKm - b.distanceKm;
+    if (a.complete !== b.complete) return a.complete ? -1 : 1;
+    if (input.priority === "price") return a.subtotal - b.subtotal;
+    return a.subtotal + a.tripCost - (b.subtotal + b.tripCost);
+  });
+
+  const complete = quotes.filter((q) => q.complete);
+  const priciestCompleteTotal = complete.length ? Math.max(...complete.map((q) => q.subtotal)) : null;
+  const savingsVsPriciest =
+    recommended && priciestCompleteTotal != null ? round2(Math.max(0, priciestCompleteTotal - recommended.itemsTotal)) : 0;
+
+  return {
+    quotes: sortedQuotes,
+    outOfRange,
+    recommended,
+    bestSingle,
+    bestSplit,
+    splitVerdict,
+    cheapestByIngredient,
+    priciestCompleteTotal,
+    savingsVsPriciest,
+    priority: input.priority,
+    forcedStoreId: forced,
+    source: { id: source.id, label: source.label, isSimulated: source.isSimulated },
+  };
+}
+
+/** Quick per-item cheapest-in-range estimate (used by the meal planner & suggestions). */
+export function quickBasketCost(items: ShoppingItem[], origin: LatLng, radiusKm: number, source: PriceSource = SIMULATED_PRICES) {
+  const stores = STORES.filter((s) => haversineKm(origin, s.location) <= radiusKm);
+  let total = 0;
+  let missing = 0;
+  for (const it of items) {
+    const prices = stores.map((s) => source.getPrice(s.id, it.ingredientId)?.price).filter((p): p is number => p != null);
+    if (!prices.length) {
+      missing++;
+      continue;
+    }
+    total += Math.min(...prices) * packsFor(it);
+  }
+  return { total: round2(total), missing };
+}
+
+/** Cost of what the recipe actually uses (fraction of each pack), for cost-per-serving. */
+export function usedCost(items: ShoppingItem[], comparison: Comparison) {
+  let total = 0;
+  for (const it of items) {
+    const best = comparison.cheapestByIngredient[it.ingredientId];
+    if (!best) continue;
+    const ing = INGREDIENT_BY_ID[it.ingredientId];
+    total += best.unitPrice * (it.amount / ing.pack.size);
+  }
+  return round2(total);
+}
