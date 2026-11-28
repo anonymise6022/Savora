@@ -2,7 +2,7 @@
 # Deploy: https://render.com/deploy?repo=https://github.com/anonymise6022/merket/tree/render-deploy
 services:
   - type: web
-    name: merket
+    name: savora
     runtime: node
     plan: free
     region: ohio
