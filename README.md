@@ -1,4 +1,4 @@
-# merket
+# 8 more days until the pirate token disappears
 
 **Eat better. Spend less. Shop smarter.**
 
