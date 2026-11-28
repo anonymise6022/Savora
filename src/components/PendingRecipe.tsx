@@ -39,7 +39,7 @@ export function PendingRecipe({ variant = "card" }: { variant?: "card" | "hero" 
           <div className="mt-0.5 text-[12.5px] leading-snug text-white/60">
             {p.typed || !linked
               ? "Ask VoiceOS for it to get a recipe written and priced — or start with a dish below."
-              : "VoiceOS is writing a simple version. Merket will price every ingredient at stores near you."}
+              : "VoiceOS is writing a simple version. Savora will price every ingredient at stores near you."}
           </div>
         </div>
         <button onClick={() => patch({ pendingRecipe: null })} className="rounded-full p-1 text-white/40 hover:bg-white/10 hover:text-white" aria-label="Dismiss">
@@ -55,7 +55,7 @@ export function PendingRecipe({ variant = "card" }: { variant?: "card" | "hero" 
             {p.ideas.map((idea) => (
               <button
                 key={idea}
-                onClick={() => run({ tool: "merket_plan_meal", args: { meal: idea } }, "ui")}
+                onClick={() => run({ tool: "savora_plan_meal", args: { meal: idea } }, "ui")}
                 className="rounded-full bg-white/[0.08] px-3 py-1.5 text-[12.5px] text-white/85 ring-1 ring-white/10 hover:bg-white/15"
               >
                 {idea}

@@ -43,11 +43,11 @@ export function StoreComparison() {
   const primary = comparison.recommended?.stops.map((s) => s.store.id) ?? [];
   const active = new Set(state.storeKinds ?? []);
   const toggleKind = (k: StoreKind | null) => {
-    if (!k) return run({ tool: "merket_set_preferences", args: { any_store_type: true } }, "ui");
+    if (!k) return run({ tool: "savora_set_preferences", args: { any_store_type: true } }, "ui");
     const next = new Set(active);
     if (next.has(k)) next.delete(k);
     else next.add(k);
-    run({ tool: "merket_set_preferences", args: next.size ? { store_types: [...next] } : { any_store_type: true } }, "ui");
+    run({ tool: "savora_set_preferences", args: next.size ? { store_types: [...next] } : { any_store_type: true } }, "ui");
   };
   const visible = quotes.slice(0, limit);
 
@@ -61,7 +61,7 @@ export function StoreComparison() {
         {PRIORITIES.map((p) => (
           <button
             key={p.value}
-            onClick={() => run({ tool: "merket_set_preferences", args: { priority: p.value } }, "ui")}
+            onClick={() => run({ tool: "savora_set_preferences", args: { priority: p.value } }, "ui")}
             title={p.hint}
             className={clsx(
               "flex flex-col items-start rounded-xl px-2.5 py-2 text-left transition ring-1",
@@ -98,7 +98,7 @@ export function StoreComparison() {
             return (
               <li key={q.store.id}>
                 <button
-                  onClick={() => run({ tool: "merket_another_store", args: { store: q.store.id } }, "ui")}
+                  onClick={() => run({ tool: "savora_another_store", args: { store: q.store.id } }, "ui")}
                   className={clsx(
                     "flex w-full items-center gap-3 rounded-2xl px-3 py-2.5 text-left transition",
                     inPlan ? "bg-mint/[0.09] ring-1 ring-mint/30" : "bg-white/[0.025] hover:bg-white/[0.05]",

@@ -1,6 +1,6 @@
 /**
  * Turns free-text ingredients ("2 large Aubergines", "1 tbs Fish Sauce") from any
- * recipe — TheMealDB or one VoiceOS writes — into priceable Merket ingredients.
+ * recipe — TheMealDB or one VoiceOS writes — into priceable Savora ingredients.
  *
  *  1. Known item in the curated catalog → use it.
  *  2. Otherwise create an "auto" ingredient: category + shelf pack by keyword,
@@ -197,7 +197,7 @@ function curatedKeys() {
   return curatedKeyMap;
 }
 
-/** Find or create the Merket ingredient for a free-text name. Returns its id. */
+/** Find or create the Savora ingredient for a free-text name. Returns its id. */
 export function ingredientIdFor(rawName: string): string {
   const k = key(rawName);
   if (!k) return "";

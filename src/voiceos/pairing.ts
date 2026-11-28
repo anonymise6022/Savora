@@ -4,7 +4,7 @@
  * - On localhost there's one person, so we use the "default" session and the
  *   plain URL http://127.0.0.1:5173/mcp (what you already pasted into VoiceOS).
  * - On a deployed site each browser gets its own pairing code, so VoiceOS gets
- *   a personal URL like https://merket.onrender.com/mcp/k7m2qx9a and only
+ *   a personal URL like https://savora.onrender.com/mcp/k7m2qx9a and only
  *   drives this tab.
  */
 const KEY = "merket:pair";

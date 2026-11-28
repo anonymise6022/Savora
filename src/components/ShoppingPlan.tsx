@@ -31,7 +31,7 @@ export function ShoppingPlan() {
       icon={<Route className="h-3.5 w-3.5" />}
       action={
         state.forcedStoreId ? (
-          <button onClick={() => run({ tool: "merket_another_store", args: { reset: true } }, "ui")} className="inline-flex items-center gap-1 text-[11.5px] text-amber hover:text-amber/80">
+          <button onClick={() => run({ tool: "savora_another_store", args: { reset: true } }, "ui")} className="inline-flex items-center gap-1 text-[11.5px] text-amber hover:text-amber/80">
             <RotateCcw className="h-3 w-3" /> Back to recommended
           </button>
         ) : (
@@ -117,14 +117,14 @@ export function ShoppingPlan() {
       </div>
       <div className="mt-2 grid grid-cols-3 gap-2">
         <button
-          onClick={() => run({ tool: "merket_navigate", args: { mode: "driving" } }, "ui")}
+          onClick={() => run({ tool: "savora_navigate", args: { mode: "driving" } }, "ui")}
           className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-white/[0.07] px-3 py-2 text-[12.5px] font-medium text-white/85 ring-1 ring-white/10 hover:bg-white/12"
-          title="See the route inside Merket (walk, drive or transit)"
+          title="See the route inside Savora (walk, drive or transit)"
         >
           <Route className="h-4 w-4" /> Route in app
         </button>
         <button
-          onClick={() => run({ tool: "merket_shopping_list", args: { action: "add_all" } }, "ui")}
+          onClick={() => run({ tool: "savora_shopping_list", args: { action: "add_all" } }, "ui")}
           className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-white/[0.07] px-3 py-2 text-[12.5px] font-medium text-white/85 ring-1 ring-white/10 hover:bg-white/12"
         >
           {state.listSaved ? <Check className="h-4 w-4 text-mint" /> : <ListPlus className="h-4 w-4" />}

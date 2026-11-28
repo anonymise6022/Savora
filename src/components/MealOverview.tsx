@@ -8,7 +8,7 @@ export function MealOverview() {
   if (!recipe) return <EmptyHint>Hold your VoiceOS key and say what you'd like to cook.</EmptyHint>;
 
   const overBudget = state.budget != null && total > state.budget;
-  const setServings = (n: number) => run({ tool: "merket_plan_meal", args: { meal: recipe.name, servings: n } }, "ui");
+  const setServings = (n: number) => run({ tool: "savora_plan_meal", args: { meal: recipe.name, servings: n } }, "ui");
 
   return (
     <section

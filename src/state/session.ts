@@ -1,6 +1,6 @@
 /**
  * Keeps the current session (meal, list, location, preferences) in
- * sessionStorage, so if this tab is reloaded or navigated away and back, Merket
+ * sessionStorage, so if this tab is reloaded or navigated away and back, Savora
  * picks up exactly where you were — and VoiceOS can keep driving it.
  */
 import { initialState, type AppState } from "../core/state";

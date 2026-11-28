@@ -14,7 +14,7 @@ export function IngredientList() {
   const { comparison } = derived;
   if (!state.items.length && !state.removed.length) return null;
 
-  const edit = (args: Parameters<typeof run>[0]["args"]) => run({ tool: "merket_edit_ingredients", args } as Parameters<typeof run>[0], "ui");
+  const edit = (args: Parameters<typeof run>[0]["args"]) => run({ tool: "savora_edit_ingredients", args } as Parameters<typeof run>[0], "ui");
   const checked = state.items.filter((i) => i.checked).length;
 
   return (
@@ -86,7 +86,7 @@ export function IngredientList() {
                 <IconBtn
                   title={alt ? `Swap for ${getIngredient(alt.toId).name} (save ${money(alt.savings)})` : "Already the cheapest option"}
                   disabled={!alt}
-                  onClick={() => run({ tool: "merket_cheaper_alternative", args: { ingredient: it.ingredientId } }, "ui")}
+                  onClick={() => run({ tool: "savora_cheaper_alternative", args: { ingredient: it.ingredientId } }, "ui")}
                 >
                   <Repeat className="h-3.5 w-3.5" />
                 </IconBtn>

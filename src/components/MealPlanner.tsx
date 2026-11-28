@@ -13,7 +13,7 @@ export function MealPlanner() {
   const [days, setDays] = useState(plan?.days.length ?? 3);
   const [budget, setBudget] = useState(plan?.budget ?? state.budget ?? 30);
 
-  const generate = () => run({ tool: "merket_meal_plan", args: { days, budget } }, "ui");
+  const generate = () => run({ tool: "savora_meal_plan", args: { days, budget } }, "ui");
   const pct = plan?.budget ? Math.min(100, (plan.total / plan.budget) * 100) : 0;
 
   return (

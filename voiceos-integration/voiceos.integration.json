@@ -1,10 +1,10 @@
 {
   "schemaVersion": 1,
-  "id": "com.merket.grocery",
+  "id": "com.savora.grocery",
   "version": "1.0.0",
-  "name": "Merket",
+  "name": "Savora",
   "summary": "Turn a meal idea into the cheapest nearby grocery trip.",
-  "description": "Say any dish — 800+ recipes from 40 cuisines, or one VoiceOS writes — and Merket finds a beginner-friendly recipe, lists the ingredients, compares estimated basket prices across real grocery stores anywhere in Ontario — big chains and niche Chinese, Korean, Indian, Middle Eastern, Caribbean and other grocers — and plans the cheapest trip on a live 2D/3D map. Needs the Merket web app open at http://localhost:5173. Prices are estimates anchored to Statistics Canada Ontario averages.",
+  "description": "Say any dish — 800+ recipes from 40 cuisines, or one VoiceOS writes — and Savora finds a beginner-friendly recipe, lists the ingredients, compares estimated basket prices across real grocery stores anywhere in Ontario — big chains and niche Chinese, Korean, Indian, Middle Eastern, Caribbean and other grocers — and plans the cheapest trip on a live 2D/3D map. Needs the Savora web app open at http://localhost:5173. Prices are estimates anchored to Statistics Canada Ontario averages.",
   "categories": [
     "Lifestyle",
     "Food & Drink",
@@ -15,8 +15,8 @@
   ],
   "icon": "icon.png",
   "publisher": {
-    "id": "merket",
-    "name": "Merket"
+    "id": "savora",
+    "name": "Savora"
   },
   "runtime": {
     "kind": "local-mcp",
@@ -50,7 +50,7 @@
       "Iqbal",
       "Loblaws",
       "Markham",
-      "Merket",
+      "Savora",
       "Metro",
       "Mississauga",
       "Nations Fresh Foods",
@@ -86,9 +86,9 @@
   },
   "tools": [
     {
-      "name": "merket_plan_meal",
+      "name": "savora_plan_meal",
       "title": "Plan a meal & cheapest groceries",
-      "description": "Load a recipe for any dish the user wants to cook and price its ingredients across real grocery stores near them in Ontario, returning the cheapest shopping trip. Use when the user says they want to make/cook/eat a dish, asks how to make something on a budget, or where to buy ingredients nearby. Pass the dish as meal. Merket has 800+ recipes from 40 cuisines. If the result has `closest_match`, tell the user it's the closest recipe and offer to make the exact dish. If the result has status 'needs_recipe', do not say the recipe is missing — immediately call merket_plan_meal again with the same meal and `recipe` (a simple beginner recipe you write: ingredients with quantities, short steps); Merket prices it at real stores. If the user says where they live or want to shop (\"I live in Markham\"), pass that as near. Pass budget only if stated; priority 'price' if they stress cheapness.",
+      "description": "Load a recipe for any dish the user wants to cook and price its ingredients across real grocery stores near them in Ontario, returning the cheapest shopping trip. Use when the user says they want to make/cook/eat a dish, asks how to make something on a budget, or where to buy ingredients nearby. Pass the dish as meal. Savora has 800+ recipes from 40 cuisines. If the result has `closest_match`, tell the user it's the closest recipe and offer to make the exact dish. If the result has status 'needs_recipe', do not say the recipe is missing — immediately call savora_plan_meal again with the same meal and `recipe` (a simple beginner recipe you write: ingredients with quantities, short steps); Savora prices it at real stores. If the user says where they live or want to shop (\"I live in Markham\"), pass that as near. Pass budget only if stated; priority 'price' if they stress cheapness.",
       "uiCallable": true,
       "hidePermissionToggle": true,
       "inputSchema": {
@@ -130,7 +130,7 @@
           },
           "recipe": {
             "type": "object",
-            "description": "Only when Merket has no recipe for the dish: a simple recipe you write.",
+            "description": "Only when Savora has no recipe for the dish: a simple recipe you write.",
             "properties": {
               "name": {
                 "type": "string",
@@ -194,7 +194,7 @@
       }
     },
     {
-      "name": "merket_edit_ingredients",
+      "name": "savora_edit_ingredients",
       "title": "Edit the ingredient list",
       "description": "Change the current shopping list. Use when the user wants to remove an ingredient, says they dislike/hate/are allergic to one (use exclude so it stays off future lists), adds or brings back an ingredient, changes how many packs to buy, or checks items off. Example: 'I hate onions, remove them' → exclude ['onions'].",
       "uiCallable": true,
@@ -276,7 +276,7 @@
       }
     },
     {
-      "name": "merket_set_preferences",
+      "name": "savora_set_preferences",
       "title": "Change distance or priority",
       "description": "Change which stores are considered and how the trip is optimized. Use when the user limits distance ('only stores within 3 km', up to 50 km), wants a type of store ('only Asian grocery stores', 'Indian grocers', 'halal stores', 'any store again'), or changes what matters: cheapest overall → 'price'; less driving / closer / quicker → 'distance'; a mix → 'balanced'; best quality / freshest → 'quality'; one store / most convenient / fewest stops → 'one_stop'; authentic / from the proper specialty grocer → 'authentic'. Radius snaps to 1, 3, 5, 10, 25 or 50 km.",
       "uiCallable": true,
@@ -320,7 +320,7 @@
       }
     },
     {
-      "name": "merket_cheaper_alternative",
+      "name": "savora_cheaper_alternative",
       "title": "Find a cheaper swap",
       "description": "Swap an ingredient on the list for a cheaper substitute (e.g. canned tomatoes for fresh, milk for cream, bouillon for broth). Use when the user asks for a cheaper alternative, substitute or swap. Pass ingredient if they name one; omit to swap whichever item saves the most.",
       "uiCallable": true,
@@ -338,7 +338,7 @@
       }
     },
     {
-      "name": "merket_another_store",
+      "name": "savora_another_store",
       "title": "Switch grocery store",
       "description": "Show the shopping plan at a different grocery store. Use when the user asks to find another store, try a different store, or shop at a named store ('what about Loblaws?'). Omit store to move to the next-best store. Set reset true to go back to the recommended plan.",
       "uiCallable": true,
@@ -360,7 +360,7 @@
       }
     },
     {
-      "name": "merket_suggest_meal",
+      "name": "savora_suggest_meal",
       "title": "Suggest another meal",
       "description": "Suggest other cheap meals that reuse ingredients already on the shopping list, with the extra cost of each. Use when the user asks for another meal idea, something else to cook with these ingredients, or how to use leftovers.",
       "uiCallable": true,
@@ -375,7 +375,7 @@
       }
     },
     {
-      "name": "merket_meal_plan",
+      "name": "savora_meal_plan",
       "title": "Plan meals for several days",
       "description": "Build a multi-day meal plan (default 3 days) that reuses ingredients and fits a grocery budget, with one combined shopping list. Use when the user asks for a meal plan, meals for the week/next few days, or meals under a dollar amount.",
       "uiCallable": true,
@@ -410,7 +410,7 @@
       }
     },
     {
-      "name": "merket_show_recipe",
+      "name": "savora_show_recipe",
       "title": "Show cooking steps",
       "description": "Open the step-by-step beginner recipe for the current meal (or a named one) and read the steps. Use when the user asks how to make it, for the recipe, instructions or steps.",
       "uiCallable": true,
@@ -431,7 +431,7 @@
       }
     },
     {
-      "name": "merket_shopping_list",
+      "name": "savora_shopping_list",
       "title": "Shopping list",
       "description": "Show the shopping list grouped by store, or save everything to the list. Use action 'add_all' when the user says 'add everything to my shopping list'; use 'show' when they ask what to buy, where to buy it, or for directions.",
       "uiCallable": true,
@@ -451,7 +451,7 @@
       }
     },
     {
-      "name": "merket_get_status",
+      "name": "savora_get_status",
       "title": "Current plan",
       "description": "Read the current meal, ingredients, store comparison and trip without changing anything. Use when the user asks what the total is, which store is cheapest, how far it is, or what's on the list.",
       "uiCallable": true,
@@ -466,9 +466,9 @@
       }
     },
     {
-      "name": "merket_navigate",
+      "name": "savora_navigate",
       "title": "Directions to the stores",
-      "description": "Show directions from the user's location to the stores on their trip. Use when the user says take me there, drive me to the store, navigate, directions, how do I get there, or open it in Google/Apple Maps. Merket shows the route INSIDE the app (with a Back button) and offers one-tap buttons to open Google Maps or Apple Maps; on a Mac, app 'apple' opens the Maps app directly. Use action 'close' when the user says go back, back to the map, or close directions. Do not open URLs in the browser tab that is running Merket — if the user explicitly asks you to open the maps app, open `open_this_url` in a NEW tab or the native app.",
+      "description": "Show directions from the user's location to the stores on their trip. Use when the user says take me there, drive me to the store, navigate, directions, how do I get there, or open it in Google/Apple Maps. Savora shows the route INSIDE the app (with a Back button) and offers one-tap buttons to open Google Maps or Apple Maps; on a Mac, app 'apple' opens the Maps app directly. Use action 'close' when the user says go back, back to the map, or close directions. Do not open URLs in the browser tab that is running Savora — if the user explicitly asks you to open the maps app, open `open_this_url` in a NEW tab or the native app.",
       "uiCallable": true,
       "hidePermissionToggle": true,
       "inputSchema": {
@@ -509,9 +509,9 @@
       }
     },
     {
-      "name": "merket_set_location",
+      "name": "savora_set_location",
       "title": "Shop in another area",
-      "description": "Change where Merket looks for grocery stores. Use when the user says where they live or want to shop (\"I live in Markham\", \"I'm in Richmond Hill\", \"find stores near Scarborough\", \"use 100 Queen St W\") — any city, town, neighbourhood or address in Ontario. Set use_gps true when they want their current location again.",
+      "description": "Change where Savora looks for grocery stores. Use when the user says where they live or want to shop (\"I live in Markham\", \"I'm in Richmond Hill\", \"find stores near Scarborough\", \"use 100 Queen St W\") — any city, town, neighbourhood or address in Ontario. Set use_gps true when they want their current location again.",
       "uiCallable": true,
       "hidePermissionToggle": true,
       "inputSchema": {
@@ -531,9 +531,9 @@
       }
     },
     {
-      "name": "merket_find_recipes",
+      "name": "savora_find_recipes",
       "title": "Find recipes",
-      "description": "Search Merket's 800+ recipe library by dish, ingredient or cuisine without changing the shopping trip. Use when the user asks what they could make (\"what can I make with chicken and rice\", \"show me Jamaican recipes\", \"any vegetarian Indian dishes\") or isn't sure what to cook. Then call merket_plan_meal with the chosen name.",
+      "description": "Search Savora's 800+ recipe library by dish, ingredient or cuisine without changing the shopping trip. Use when the user asks what they could make (\"what can I make with chicken and rice\", \"show me Jamaican recipes\", \"any vegetarian Indian dishes\") or isn't sure what to cook. Then call savora_plan_meal with the chosen name.",
       "uiCallable": true,
       "hidePermissionToggle": true,
       "annotations": {
@@ -561,9 +561,9 @@
       }
     },
     {
-      "name": "merket_go_home",
+      "name": "savora_go_home",
       "title": "Back to home",
-      "description": "Go back to Merket's home screen to start a new search. Use when the user says go home, start over, never mind, I changed my mind, something else, or new search. The current meal stays saved.",
+      "description": "Go back to Savora's home screen to start a new search. Use when the user says go home, start over, never mind, I changed my mind, something else, or new search. The current meal stays saved.",
       "uiCallable": true,
       "hidePermissionToggle": true,
       "inputSchema": {

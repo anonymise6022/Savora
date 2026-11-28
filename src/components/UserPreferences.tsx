@@ -53,7 +53,7 @@ export function UserPreferences() {
         <Segmented<RadiusKm>
           size="sm"
           value={state.radiusKm}
-          onChange={(r) => run({ tool: "merket_set_preferences", args: { radius_km: r } }, "ui")}
+          onChange={(r) => run({ tool: "savora_set_preferences", args: { radius_km: r } }, "ui")}
           options={RADIUS_OPTIONS.map((r) => ({ value: r, label: `${r} km` }))}
         />
         <span className="tabular px-1.5 text-[11.5px] text-white/40" title={DIRECTORY_META.label}>

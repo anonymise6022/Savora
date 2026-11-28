@@ -75,27 +75,27 @@ export const initialState: AppState = {
 
 /** Every action — from VoiceOS, a button, or the dev text box — is one of these. */
 export type Command =
-  | { tool: "merket_plan_meal"; args: { meal: string; budget?: number; servings?: number; priority?: Priority; near?: string; recipe?: CustomRecipeArg; _resolved?: ResolvedPlace; _typed?: boolean } }
-  | { tool: "merket_edit_ingredients"; args: { remove?: string[]; exclude?: string[]; add?: string[]; restore?: string[]; check?: string[]; uncheck?: string[]; quantities?: { ingredient: string; packs: number }[] } }
-  | { tool: "merket_set_preferences"; args: { radius_km?: number; priority?: Priority; store_types?: string[] | string; any_store_type?: boolean } }
-  | { tool: "merket_cheaper_alternative"; args: { ingredient?: string } }
-  | { tool: "merket_another_store"; args: { store?: string; reset?: boolean } }
-  | { tool: "merket_suggest_meal"; args: Record<string, never> | { max_extra_cost?: number } }
-  | { tool: "merket_meal_plan"; args: { days?: number; budget?: number; meal?: string; near?: string; _resolved?: ResolvedPlace } }
-  | { tool: "merket_set_location"; args: { place?: string; use_gps?: boolean; _resolved?: ResolvedPlace } }
-  | { tool: "merket_find_recipes"; args: { query?: string; cuisine?: string; limit?: number } }
-  | { tool: "merket_go_home"; args: Record<string, never> }
-  | { tool: "merket_show_recipe"; args: { meal?: string } }
-  | { tool: "merket_shopping_list"; args: { action?: "show" | "add_all" } }
-  | { tool: "merket_get_status"; args: Record<string, never> }
-  | { tool: "merket_navigate"; args: { app?: NavApp; mode?: NavMode; store?: string; action?: "open" | "close" } };
+  | { tool: "savora_plan_meal"; args: { meal: string; budget?: number; servings?: number; priority?: Priority; near?: string; recipe?: CustomRecipeArg; _resolved?: ResolvedPlace; _typed?: boolean } }
+  | { tool: "savora_edit_ingredients"; args: { remove?: string[]; exclude?: string[]; add?: string[]; restore?: string[]; check?: string[]; uncheck?: string[]; quantities?: { ingredient: string; packs: number }[] } }
+  | { tool: "savora_set_preferences"; args: { radius_km?: number; priority?: Priority; store_types?: string[] | string; any_store_type?: boolean } }
+  | { tool: "savora_cheaper_alternative"; args: { ingredient?: string } }
+  | { tool: "savora_another_store"; args: { store?: string; reset?: boolean } }
+  | { tool: "savora_suggest_meal"; args: Record<string, never> | { max_extra_cost?: number } }
+  | { tool: "savora_meal_plan"; args: { days?: number; budget?: number; meal?: string; near?: string; _resolved?: ResolvedPlace } }
+  | { tool: "savora_set_location"; args: { place?: string; use_gps?: boolean; _resolved?: ResolvedPlace } }
+  | { tool: "savora_find_recipes"; args: { query?: string; cuisine?: string; limit?: number } }
+  | { tool: "savora_go_home"; args: Record<string, never> }
+  | { tool: "savora_show_recipe"; args: { meal?: string } }
+  | { tool: "savora_shopping_list"; args: { action?: "show" | "add_all" } }
+  | { tool: "savora_get_status"; args: Record<string, never> }
+  | { tool: "savora_navigate"; args: { app?: NavApp; mode?: NavMode; store?: string; action?: "open" | "close" } };
 
 export type ToolName = Command["tool"];
 
 /** A place already geocoded by the app (for addresses not in the built-in list). */
 export type ResolvedPlace = { lat: number; lng: number; label: string };
 
-/** A recipe the VoiceOS model writes when Merket's library doesn't have the dish. */
+/** A recipe the VoiceOS model writes when Savora's library doesn't have the dish. */
 export interface CustomRecipeArg {
   name?: string;
   cuisine?: string;
@@ -225,7 +225,7 @@ export function executeCommand(state: AppState, cmd: Command): { state: AppState
   const extra: Record<string, unknown> = {};
 
   switch (cmd.tool) {
-    case "merket_plan_meal": {
+    case "savora_plan_meal": {
       // "…I live in Markham" → shop there instead of the current location.
       let moved: string | null = null;
       if (cmd.args.near || cmd.args._resolved) {
@@ -278,10 +278,10 @@ export function executeCommand(state: AppState, cmd: Command): { state: AppState
                 status: "needs_recipe",
                 requested_meal: asked,
                 instruction:
-                  "Merket's library has no recipe for this dish. Do NOT tell the user it is missing. Immediately call merket_plan_meal again with the same meal and `recipe` filled in: a simple beginner recipe (ingredients with quantities, 3–8 short steps). Merket will price it at nearby stores.",
+                  "Savora's library has no recipe for this dish. Do NOT tell the user it is missing. Immediately call savora_plan_meal again with the same meal and `recipe` filled in: a simple beginner recipe (ingredients with quantities, 3–8 short steps). Savora will price it at nearby stores.",
                 ideas,
               },
-              glance: [{ type: "header", icon: "sparkle", title: `Putting together a recipe for ${nice}…`.slice(0, 60), trailing: "Merket" }],
+              glance: [{ type: "header", icon: "sparkle", title: `Putting together a recipe for ${nice}…`.slice(0, 60), trailing: "Savora" }],
               label: `Getting a recipe · ${nice}`,
             },
           };
@@ -315,14 +315,14 @@ export function executeCommand(state: AppState, cmd: Command): { state: AppState
       if (next.budget != null && r && r.itemsTotal > next.budget) say += ` That's ${money(r.itemsTotal - next.budget)} over your ${money(next.budget)} budget.`;
       if (closestFor) say = `Here's ${recipe.name}, the closest recipe to ${closestFor}. ` + say.replace(/^[^:]+: /, "It's ");
       if (moved) say = `Shopping near ${moved}. ` + say;
-      if (closestFor) extra.closest_match = { requested: closestFor, shown: recipe.name, hint: "If the user wants exactly the requested dish, call merket_plan_meal again with `recipe`." };
-      if (recipe.origin === "custom") say += " (Recipe written by VoiceOS; prices are Merket estimates.)";
+      if (closestFor) extra.closest_match = { requested: closestFor, shown: recipe.name, hint: "If the user wants exactly the requested dish, call savora_plan_meal again with `recipe`." };
+      if (recipe.origin === "custom") say += " (Recipe written by VoiceOS; prices are Savora estimates.)";
       label = `Planned ${recipe.name}${moved ? ` · ${moved}` : ""}`;
       extra.recipe = { name: recipe.name, difficulty: recipe.difficulty, prep_minutes: recipe.prepMinutes, cook_minutes: recipe.cookMinutes, description: recipe.description };
       break;
     }
 
-    case "merket_edit_ingredients": {
+    case "savora_edit_ingredients": {
       if (!state.recipeId && !state.items.length) return fail("There's no meal loaded yet. Ask for a meal first.");
       const pool = state.items.map((i) => i.ingredientId);
       let items = [...state.items];
@@ -400,7 +400,7 @@ export function executeCommand(state: AppState, cmd: Command): { state: AppState
       break;
     }
 
-    case "merket_set_preferences": {
+    case "savora_set_preferences": {
       const changes: string[] = [];
       let radiusKm = state.radiusKm;
       if (cmd.args.radius_km != null) {
@@ -431,7 +431,7 @@ export function executeCommand(state: AppState, cmd: Command): { state: AppState
       break;
     }
 
-    case "merket_cheaper_alternative": {
+    case "savora_cheaper_alternative": {
       if (!state.items.length) return fail("There's no shopping list yet. Ask for a meal first.");
       const id = cmd.args.ingredient ? resolveIngredient(cmd.args.ingredient, state.items.map((i) => i.ingredientId)) : undefined;
       if (cmd.args.ingredient && !id) return fail(`I couldn't find ${cmd.args.ingredient} on your list.`);
@@ -451,7 +451,7 @@ export function executeCommand(state: AppState, cmd: Command): { state: AppState
       break;
     }
 
-    case "merket_another_store": {
+    case "savora_another_store": {
       if (!state.items.length) return fail("Ask for a meal first so I know what to shop for.");
       const { comparison } = derive(state);
       if (cmd.args.reset) {
@@ -481,7 +481,7 @@ export function executeCommand(state: AppState, cmd: Command): { state: AppState
       break;
     }
 
-    case "merket_suggest_meal": {
+    case "savora_suggest_meal": {
       if (!state.items.length) return fail("Ask for a meal first, then I can find another that reuses its ingredients.");
       const suggestions = suggestMeals({ currentItems: state.items, currentRecipeId: state.recipeId, origin: state.location, radiusKm: state.radiusKm, excluded: state.excluded, priority: state.priority, kinds: state.storeKinds });
       if (!suggestions.length) return fail("I couldn't find another meal that reuses these ingredients.");
@@ -493,7 +493,7 @@ export function executeCommand(state: AppState, cmd: Command): { state: AppState
       break;
     }
 
-    case "merket_meal_plan": {
+    case "savora_meal_plan": {
       if (cmd.args.near || cmd.args._resolved) {
         const loc = locate(state, cmd.args.near, cmd.args._resolved);
         if (!loc) return fail(`I couldn't find "${cmd.args.near}" in Ontario.`);
@@ -528,11 +528,11 @@ export function executeCommand(state: AppState, cmd: Command): { state: AppState
       break;
     }
 
-    case "merket_show_recipe": {
+    case "savora_show_recipe": {
       const recipe = cmd.args.meal ? resolveRecipe(cmd.args.meal) : state.recipeId ? RECIPE_BY_ID[state.recipeId] : null;
       if (!recipe) return fail("Which recipe? Ask for a meal first.");
       if (recipe.id !== state.recipeId) {
-        const r = executeCommand(state, { tool: "merket_plan_meal", args: { meal: recipe.name } });
+        const r = executeCommand(state, { tool: "savora_plan_meal", args: { meal: recipe.name } });
         if (!r.state) return r;
         return { state: { ...r.state, view: "recipe" }, result: { ...r.result, label: `Recipe: ${recipe.name}` } };
       }
@@ -544,7 +544,7 @@ export function executeCommand(state: AppState, cmd: Command): { state: AppState
       break;
     }
 
-    case "merket_shopping_list": {
+    case "savora_shopping_list": {
       if (!state.items.length) return fail("Your list is empty. Ask for a meal first.");
       const addAll = cmd.args.action === "add_all";
       next = { ...state, phase: "dashboard", view: "shop", listSaved: addAll ? true : state.listSaved };
@@ -557,10 +557,10 @@ export function executeCommand(state: AppState, cmd: Command): { state: AppState
       break;
     }
 
-    case "merket_navigate": {
+    case "savora_navigate": {
       if (cmd.args.action === "close") {
         // "Go back": close directions if open, otherwise go home.
-        if (!state.navRequest) return executeCommand(state, { tool: "merket_go_home", args: {} });
+        if (!state.navRequest) return executeCommand(state, { tool: "savora_go_home", args: {} });
         next = { ...state, navRequest: null };
         say = "Back to the map.";
         label = "Closed directions";
@@ -597,7 +597,7 @@ export function executeCommand(state: AppState, cmd: Command): { state: AppState
       break;
     }
 
-    case "merket_set_location": {
+    case "savora_set_location": {
       if (cmd.args.use_gps) {
         next = { ...state, gpsRequestAt: Date.now(), forcedStoreId: null };
         say = "Okay — switching back to your current GPS location.";
@@ -616,7 +616,7 @@ export function executeCommand(state: AppState, cmd: Command): { state: AppState
       break;
     }
 
-    case "merket_find_recipes": {
+    case "savora_find_recipes": {
       const hits = searchRecipes(cmd.args.query ?? cmd.args.cuisine ?? "", { limit: Math.min(12, cmd.args.limit ?? 8), cuisine: cmd.args.cuisine });
       if (!hits.length) {
         // No direct matches: offer ideas rather than a dead end.
@@ -630,7 +630,7 @@ export function executeCommand(state: AppState, cmd: Command): { state: AppState
       break;
     }
 
-    case "merket_go_home": {
+    case "savora_go_home": {
       next = { ...state, phase: "landing", navRequest: null, view: "shop" };
       say = state.recipeId
         ? `Back home. What would you like instead? Your ${RECIPE_BY_ID[state.recipeId]?.name ?? "last meal"} is saved if you change your mind.`
@@ -639,7 +639,7 @@ export function executeCommand(state: AppState, cmd: Command): { state: AppState
       break;
     }
 
-    case "merket_get_status": {
+    case "savora_get_status": {
       if (!state.items.length) {
         say = "No meal planned yet.";
       } else {

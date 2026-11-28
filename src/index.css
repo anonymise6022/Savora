@@ -228,7 +228,7 @@ body {
   background: rgba(90, 176, 255, 0.25);
   animation: ring-out 2.4s ease-out infinite;
 }
-.merket-popup .maplibregl-popup-content {
+.savora-popup .maplibregl-popup-content {
   background: rgba(14, 18, 23, 0.95);
   color: #e9eef3;
   border: 1px solid rgba(255, 255, 255, 0.1);
@@ -237,7 +237,7 @@ body {
   box-shadow: 0 20px 50px -12px rgba(0, 0, 0, 0.8);
   backdrop-filter: blur(10px);
 }
-.merket-popup .maplibregl-popup-tip {
+.savora-popup .maplibregl-popup-tip {
   border-top-color: rgba(14, 18, 23, 0.95) !important;
   border-bottom-color: rgba(14, 18, 23, 0.95) !important;
 }

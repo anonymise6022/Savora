@@ -87,7 +87,7 @@ export function VoiceDock() {
           <TalkHint compact />
         </div>
         <button
-          onClick={() => run({ tool: "merket_go_home", args: {} }, "ui")}
+          onClick={() => run({ tool: "savora_go_home", args: {} }, "ui")}
           className="shrink-0 rounded-full p-2 text-white/50 transition hover:bg-white/10 hover:text-white"
           title="Home — start a new search"
         >

@@ -50,14 +50,14 @@ export function SetupSteps() {
         <span className="text-white/90">1.</span> In VoiceOS open <b className="text-white/90">Apps → Custom → Create</b>.
       </li>
       <li>
-        <span className="text-white/90">2.</span> Paste your Merket link and press <b className="text-white/90">Generate</b>:
+        <span className="text-white/90">2.</span> Paste your Savora link and press <b className="text-white/90">Generate</b>:
         <div className="mt-1.5 flex items-center gap-2 rounded-xl bg-black/25 px-3 py-2 ring-1 ring-white/10">
           <code className="min-w-0 flex-1 truncate text-[12px] text-mint">{url}</code>
           <button onClick={copy} className="shrink-0 rounded-lg bg-white/10 px-2 py-1 text-[11.5px] font-semibold text-white hover:bg-white/20">
             {copied ? "Copied" : "Copy"}
           </button>
         </div>
-        <div className="mt-1 text-[11px] text-white/40">This link is yours — it only controls Merket in this browser.</div>
+        <div className="mt-1 text-[11px] text-white/40">This link is yours — it only controls Savora in this browser.</div>
       </li>
       <li>
         <span className="text-white/90">3.</span> Keep this tab open, hold <b className="text-white/90">⌃ control + ⌥ option</b> and say what you want to cook.

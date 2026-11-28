@@ -40,7 +40,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
 
   const run = useCallback((cmd: Command, source: CommandSource) => {
     // Use the ref so back-to-back VoiceOS commands see the latest state.
-    if (source !== "voiceos" && cmd.tool === "merket_plan_meal") cmd = { ...cmd, args: { ...cmd.args, _typed: true } };
+    if (source !== "voiceos" && cmd.tool === "savora_plan_meal") cmd = { ...cmd, args: { ...cmd.args, _typed: true } };
     const { state: next, result } = executeCommand(stateRef.current, cmd);
     if (next) {
       stateRef.current = next;

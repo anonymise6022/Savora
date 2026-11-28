@@ -99,7 +99,7 @@ export function VoiceLanding() {
               <>Heard “{String(lastCall.args.meal)}”. Pricing it at stores near you.</>
             ) : (
               <>
-                Say a dish out loud. Merket picks a simple recipe, prices every ingredient at{" "}
+                Say a dish out loud. Savora picks a simple recipe, prices every ingredient at{" "}
                 <b className="font-semibold text-white">{count3.toLocaleString()} stores within 3 km</b> — from No Frills to T&T to the halal butcher down the street — and
                 maps the cheapest trip.
               </>
@@ -127,7 +127,7 @@ export function VoiceLanding() {
               </div>
               <div className="mt-1 text-[12.5px] text-white/55">
                 {linked ? (
-                  "VoiceOS will send your request to Merket."
+                  "VoiceOS will send your request to Savora."
                 ) : (
                   <button onClick={() => setSetup((s) => !s)} className="inline-flex items-center gap-1 text-white/70 underline decoration-white/25 underline-offset-2 hover:text-white">
                     Connect VoiceOS first <ChevronDown className={`h-3.5 w-3.5 transition ${setup ? "rotate-180" : ""}`} />

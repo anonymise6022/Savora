@@ -78,4 +78,4 @@ const server = http.createServer((req, res) => {
 server.requestTimeout = 0;
 server.headersTimeout = 65_000;
 server.keepAliveTimeout = 65_000;
-server.listen(PORT, "0.0.0.0", () => console.log(`Merket listening on :${PORT}`));
+server.listen(PORT, "0.0.0.0", () => console.log(`Savora listening on :${PORT}`));

@@ -20,20 +20,20 @@ const go = (cmd: Command, expectOk = true) => {
   return result;
 };
 
-go({ tool: "merket_set_location", args: { place: "I live in Markham" } });
+go({ tool: "savora_set_location", args: { place: "I live in Markham" } });
 console.log("   location:", s.location.label, s.location.lat, s.location.lng);
-go({ tool: "merket_plan_meal", args: { meal: "jerk chicken", near: "Richmond Hill" } });
+go({ tool: "savora_plan_meal", args: { meal: "jerk chicken", near: "Richmond Hill" } });
 console.log("   location:", s.location.label);
-go({ tool: "merket_plan_meal", args: { meal: "pad thai" } });
-const bir = go({ tool: "merket_plan_meal", args: { meal: "chicken biryani" } }); // only Lamb Biryani in the library → shown as the closest match
+go({ tool: "savora_plan_meal", args: { meal: "pad thai" } });
+const bir = go({ tool: "savora_plan_meal", args: { meal: "chicken biryani" } }); // only Lamb Biryani in the library → shown as the closest match
 console.log("   closest:", JSON.stringify((bir.data as { closest_match?: unknown }).closest_match));
-go({ tool: "merket_plan_meal", args: { meal: "beef pho" } });
-go({ tool: "merket_plan_meal", args: { meal: "pierogi" } });
-go({ tool: "merket_find_recipes", args: { query: "chicken", cuisine: "Jamaican" } });
-const miss = go({ tool: "merket_plan_meal", args: { meal: "zongzi sticky rice dumplings" } }); // nothing close → "putting together a recipe", VoiceOS sends one
+go({ tool: "savora_plan_meal", args: { meal: "beef pho" } });
+go({ tool: "savora_plan_meal", args: { meal: "pierogi" } });
+go({ tool: "savora_find_recipes", args: { query: "chicken", cuisine: "Jamaican" } });
+const miss = go({ tool: "savora_plan_meal", args: { meal: "zongzi sticky rice dumplings" } }); // nothing close → "putting together a recipe", VoiceOS sends one
 console.log("   status:", (miss.data as { status?: string }).status, "ideas:", (miss.data as { ideas?: string[] }).ideas);
 go({
-  tool: "merket_plan_meal",
+  tool: "savora_plan_meal",
   args: {
     meal: "zongzi",
     recipe: {
@@ -53,8 +53,8 @@ go({
     },
   },
 });
-go({ tool: "merket_set_location", args: { place: "Atlantis" } }, false);
-go({ tool: "merket_set_location", args: { use_gps: true } });
+go({ tool: "savora_set_location", args: { place: "Atlantis" } }, false);
+go({ tool: "savora_set_location", args: { use_gps: true } });
 
 console.log("\nTyped phrases:");
 for (const t of ["I live in Markham", "make pad thai near richmond hill", "Jamaican jerk chicken, I live in Markham", "find recipes with chickpeas", "use my current location", "I'm in Scarborough and want biryani"]) {

@@ -16,7 +16,7 @@ function embedUrl(origin: { lat: number; lng: number }, stops: { location: { lat
 }
 
 /**
- * Directions INSIDE Merket, so this tab (and the VoiceOS connection) stays put.
+ * Directions INSIDE Savora, so this tab (and the VoiceOS connection) stays put.
  * "Back" returns to the map; the Google/Apple buttons open the real maps app
  * in a new tab or the native app.
  */
@@ -38,7 +38,7 @@ export function NavigateSheet() {
   if (!req || !stops.length) return null;
   const links = directionsFor(state.location, stops, mode);
   const back = () => patch({ navRequest: null });
-  const setMode = (m: NavMode) => run({ tool: "merket_navigate", args: { mode: m, store: stops.length === 1 ? stops[0].id : undefined } }, "ui");
+  const setMode = (m: NavMode) => run({ tool: "savora_navigate", args: { mode: m, store: stops.length === 1 ? stops[0].id : undefined } }, "ui");
   const open = (app: "google" | "apple") => (e: React.MouseEvent) => {
     e.preventDefault();
     void launchMaps(app, state.location, stops, mode);
@@ -100,7 +100,7 @@ export function NavigateSheet() {
             <a href={links.apple[0].url} target="_blank" rel="noreferrer" onClick={open("apple")} className="flex items-center justify-center gap-2 rounded-2xl bg-white/12 px-3 py-2.5 text-[13px] font-semibold text-white ring-1 ring-white/20 hover:bg-white/20">
               <AppleMark /> Open Apple Maps <ExternalLink className="h-3.5 w-3.5 opacity-60" />
             </a>
-            <p className="text-[10.5px] leading-snug text-white/45">Opens the app if you have it, otherwise a new tab — Merket stays open here so VoiceOS keeps working.</p>
+            <p className="text-[10.5px] leading-snug text-white/45">Opens the app if you have it, otherwise a new tab — Savora stays open here so VoiceOS keeps working.</p>
           </div>
         </div>
       </div>

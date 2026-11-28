@@ -5,7 +5,7 @@
  * fixtures, and validates creator-owned glance cards. Exits non-zero on any
  * failure — run it after every change (AI agents: this is your feedback loop).
  *
- * (From the VoiceOS Integration Studio scaffold. Merket's tools relay to the
+ * (From the VoiceOS Integration Studio scaffold. Savora's tools relay to the
  * web app, so start `npm run dev` and open http://localhost:5173 first.)
  */
 import { readFileSync } from "node:fs";

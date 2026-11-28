@@ -14,20 +14,20 @@ import { prepareCommand } from "./prepare";
 import { sessionQuery } from "./pairing";
 
 const TOOLS: ToolName[] = [
-  "merket_plan_meal",
-  "merket_edit_ingredients",
-  "merket_set_preferences",
-  "merket_cheaper_alternative",
-  "merket_another_store",
-  "merket_suggest_meal",
-  "merket_meal_plan",
-  "merket_show_recipe",
-  "merket_shopping_list",
-  "merket_get_status",
-  "merket_navigate",
-  "merket_set_location",
-  "merket_find_recipes",
-  "merket_go_home",
+  "savora_plan_meal",
+  "savora_edit_ingredients",
+  "savora_set_preferences",
+  "savora_cheaper_alternative",
+  "savora_another_store",
+  "savora_suggest_meal",
+  "savora_meal_plan",
+  "savora_show_recipe",
+  "savora_shopping_list",
+  "savora_get_status",
+  "savora_navigate",
+  "savora_set_location",
+  "savora_find_recipes",
+  "savora_go_home",
 ];
 
 export type BridgeStatus = "connecting" | "offline" | "ready";
@@ -77,7 +77,7 @@ export function VoiceOSProvider({ children }: { children: ReactNode }) {
       setLinked(true);
       let payload: unknown;
       if (!TOOLS.includes(tool)) {
-        payload = { ok: false, error: `Unknown Merket tool ${tool}.` };
+        payload = { ok: false, error: `Unknown Savora tool ${tool}.` };
       } else {
         setProcessing({ tool, at: Date.now() });
         setLastCall({ tool, args, at: Date.now() });
@@ -138,18 +138,18 @@ export function VoiceOSProvider({ children }: { children: ReactNode }) {
 export const useVoiceOS = () => useContext(Ctx);
 
 export const TOOL_LABELS: Record<ToolName, string> = {
-  merket_plan_meal: "Planning your meal",
-  merket_edit_ingredients: "Updating ingredients",
-  merket_set_preferences: "Updating preferences",
-  merket_cheaper_alternative: "Finding a cheaper swap",
-  merket_another_store: "Switching store",
-  merket_suggest_meal: "Finding another meal",
-  merket_meal_plan: "Building your meal plan",
-  merket_show_recipe: "Opening the recipe",
-  merket_shopping_list: "Shopping list",
-  merket_get_status: "Checking your plan",
-  merket_navigate: "Getting directions",
-  merket_set_location: "Moving to your area",
-  merket_find_recipes: "Searching recipes",
-  merket_go_home: "Going home",
+  savora_plan_meal: "Planning your meal",
+  savora_edit_ingredients: "Updating ingredients",
+  savora_set_preferences: "Updating preferences",
+  savora_cheaper_alternative: "Finding a cheaper swap",
+  savora_another_store: "Switching store",
+  savora_suggest_meal: "Finding another meal",
+  savora_meal_plan: "Building your meal plan",
+  savora_show_recipe: "Opening the recipe",
+  savora_shopping_list: "Shopping list",
+  savora_get_status: "Checking your plan",
+  savora_navigate: "Getting directions",
+  savora_set_location: "Moving to your area",
+  savora_find_recipes: "Searching recipes",
+  savora_go_home: "Going home",
 };

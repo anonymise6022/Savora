@@ -6,7 +6,7 @@ export function Logo({ small = false }: { small?: boolean }) {
         <span className="absolute h-1.5 w-1.5 rounded-full bg-mint" />
       </span>
       <span className={`font-semibold tracking-tight text-white ${small ? "text-[15px]" : "text-lg"}`}>
-        merket
+        savora
       </span>
     </div>
   );

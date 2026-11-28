@@ -1,4 +1,4 @@
-// Converts TheMealDB recipes (scripts/.cache/mealdb.json) into Merket's recipe
+// Converts TheMealDB recipes (scripts/.cache/mealdb.json) into Savora's recipe
 // library with priceable ingredients: public/data/recipes.json
 //   npx tsx scripts/build-recipes.ts
 import { readFileSync, writeFileSync } from "node:fs";

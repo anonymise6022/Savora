@@ -27,7 +27,7 @@ async function query(bbox) {
   for (let attempt = 0; attempt < 12; attempt++) {
     const url = ENDPOINTS[attempt % ENDPOINTS.length];
     try {
-      const res = await fetch(url, { method: "POST", body: new URLSearchParams({ data: q }), headers: { "User-Agent": "merket-hackathon-demo/1.0" }, signal: AbortSignal.timeout(200_000) });
+      const res = await fetch(url, { method: "POST", body: new URLSearchParams({ data: q }), headers: { "User-Agent": "savora-hackathon-demo/1.0" }, signal: AbortSignal.timeout(200_000) });
       const text = await res.text();
       if (res.ok && text.startsWith("{")) return JSON.parse(text).elements;
       console.error(`  ${url} → HTTP ${res.status}, retrying in ${wait / 1000}s`);

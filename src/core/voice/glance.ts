@@ -23,7 +23,7 @@ export function buildGlance(tool: ToolName, state: AppState, extra: Record<strin
   const headerMeal: GlanceBlock = {
     type: "header",
     icon: "dollar",
-    title: t(recipe ? `${recipe.name} · ${money(total)}` : `Merket · ${money(total)}`),
+    title: t(recipe ? `${recipe.name} · ${money(total)}` : `Savora · ${money(total)}`),
     trailing: "Est. prices",
   };
 
@@ -48,12 +48,12 @@ export function buildGlance(tool: ToolName, state: AppState, extra: Record<strin
   };
 
   switch (tool) {
-    case "merket_plan_meal":
-    case "merket_shopping_list":
-    case "merket_get_status":
+    case "savora_plan_meal":
+    case "savora_shopping_list":
+    case "savora_get_status":
       return r ? [headerMeal, statsBlock, stopsList] : [headerMeal, statsBlock];
 
-    case "merket_edit_ingredients": {
+    case "savora_edit_ingredients": {
       const prev = typeof extra.previous_total === "number" ? extra.previous_total : total;
       const delta = total - prev;
       return [
@@ -76,7 +76,7 @@ export function buildGlance(tool: ToolName, state: AppState, extra: Record<strin
       ];
     }
 
-    case "merket_set_preferences":
+    case "savora_set_preferences":
       return [
         { type: "header", icon: "pin", title: t(`${comparison.quotes.length} store${comparison.quotes.length === 1 ? "" : "s"} within ${state.radiusKm} km`), trailing: state.priority },
         {
@@ -91,7 +91,7 @@ export function buildGlance(tool: ToolName, state: AppState, extra: Record<strin
         },
       ];
 
-    case "merket_cheaper_alternative": {
+    case "savora_cheaper_alternative": {
       const swap = extra.swap as { from: string; to: string; savings: number } | undefined;
       return [
         { type: "header", icon: "sparkle", title: t(swap ? `Swap: ${swap.to}` : "Cheaper swap"), trailing: swap ? `−${money(swap.savings)}` : "" },
@@ -99,13 +99,13 @@ export function buildGlance(tool: ToolName, state: AppState, extra: Record<strin
       ];
     }
 
-    case "merket_another_store":
+    case "savora_another_store":
       return [
         { type: "header", icon: "car", title: t(trail), trailing: money(total) },
         stopsList,
       ];
 
-    case "merket_suggest_meal": {
+    case "savora_suggest_meal": {
       const sugg = (state.suggestions ?? []).slice(0, 3);
       return [
         { type: "header", icon: "sparkle", title: "Cook next with what you're buying" },
@@ -121,7 +121,7 @@ export function buildGlance(tool: ToolName, state: AppState, extra: Record<strin
       ];
     }
 
-    case "merket_meal_plan": {
+    case "savora_meal_plan": {
       const p = state.mealPlan;
       if (!p) return [headerMeal];
       return [
@@ -141,7 +141,7 @@ export function buildGlance(tool: ToolName, state: AppState, extra: Record<strin
       ];
     }
 
-    case "merket_set_location": {
+    case "savora_set_location": {
       const loc = extra.location as { label: string } | undefined;
       return [
         { type: "header", icon: "pin", title: t(`Shopping near ${loc?.label ?? state.location.label}`), trailing: `${state.radiusKm} km` },
@@ -149,10 +149,10 @@ export function buildGlance(tool: ToolName, state: AppState, extra: Record<strin
       ];
     }
 
-    case "merket_go_home":
-      return [{ type: "header", icon: "home", title: "Back home — what are you craving?", trailing: "Merket" }];
+    case "savora_go_home":
+      return [{ type: "header", icon: "home", title: "Back home — what are you craving?", trailing: "Savora" }];
 
-    case "merket_find_recipes": {
+    case "savora_find_recipes": {
       const list = (extra.recipes as { name: string; cuisine: string; minutes: number }[] | undefined) ?? [];
       return [
         { type: "header", icon: "note", title: t(`${list.length} recipes`), trailing: "Say one to price it" },
@@ -160,7 +160,7 @@ export function buildGlance(tool: ToolName, state: AppState, extra: Record<strin
       ];
     }
 
-    case "merket_navigate": {
+    case "savora_navigate": {
       const d = extra.directions as { mode: string; stops: { store: string; address: string }[] } | undefined;
       return [
         { type: "header", icon: "car", title: t(`Directions · ${d?.stops.map((x) => x.store).join(" → ") ?? ""}`), trailing: d?.mode ?? "" },
@@ -168,7 +168,7 @@ export function buildGlance(tool: ToolName, state: AppState, extra: Record<strin
       ];
     }
 
-    case "merket_show_recipe": {
+    case "savora_show_recipe": {
       const rec = state.recipeId ? RECIPE_BY_ID[state.recipeId] : null;
       if (!rec) return [headerMeal];
       return [

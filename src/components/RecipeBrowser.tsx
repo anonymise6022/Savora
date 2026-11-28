@@ -52,7 +52,7 @@ export function RecipeBrowser() {
         {results.map((r) => (
           <li key={r.id}>
             <button
-              onClick={() => run({ tool: "merket_plan_meal", args: { meal: r.name } }, "ui")}
+              onClick={() => run({ tool: "savora_plan_meal", args: { meal: r.name } }, "ui")}
               className="flex w-full items-center gap-3 rounded-2xl bg-white/[0.04] p-2 text-left ring-1 ring-white/[0.06] transition hover:bg-white/[0.09]"
             >
               {r.image ? (
@@ -70,7 +70,7 @@ export function RecipeBrowser() {
             </button>
           </li>
         ))}
-        {!results.length && <li className="py-3 text-center text-[12.5px] text-white/45">No match — just ask VoiceOS for the dish and it'll write a recipe Merket can price.</li>}
+        {!results.length && <li className="py-3 text-center text-[12.5px] text-white/45">No match — just ask VoiceOS for the dish and it'll write a recipe Savora can price.</li>}
       </ul>
     </Section>
   );

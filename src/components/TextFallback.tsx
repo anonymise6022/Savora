@@ -42,7 +42,7 @@ export function TextFallback({ className, autoFocus, onDone, placeholder }: { cl
   };
 
   const pick = (meal: string) => {
-    const r = run({ tool: "merket_plan_meal", args: { meal } }, "text-fallback");
+    const r = run({ tool: "savora_plan_meal", args: { meal } }, "text-fallback");
     finish(r.ok, r.say);
   };
 

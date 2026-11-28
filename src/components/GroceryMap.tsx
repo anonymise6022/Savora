@@ -78,10 +78,10 @@ const PALETTE: [string, string, unknown][] = [
 export function colorizeMap(map: MLMap) {
   // The base style only shades a few park classes; add full parks + grass in green.
   const beforeBuildings = map.getLayer("building") ? "building" : undefined;
-  if (!map.getLayer("merket-grass")) {
+  if (!map.getLayer("savora-grass")) {
     map.addLayer(
       {
-        id: "merket-grass",
+        id: "savora-grass",
         type: "fill",
         source: "openmaptiles",
         "source-layer": "landcover",
@@ -91,8 +91,8 @@ export function colorizeMap(map: MLMap) {
       beforeBuildings,
     );
   }
-  if (!map.getLayer("merket-park")) {
-    map.addLayer({ id: "merket-park", type: "fill", source: "openmaptiles", "source-layer": "park", paint: { "fill-color": GREEN, "fill-opacity": 0.92 } }, beforeBuildings);
+  if (!map.getLayer("savora-park")) {
+    map.addLayer({ id: "savora-park", type: "fill", source: "openmaptiles", "source-layer": "park", paint: { "fill-color": GREEN, "fill-opacity": 0.92 } }, beforeBuildings);
   }
   for (const [layer, prop, value] of PALETTE) {
     if (!map.getLayer(layer)) continue;
@@ -120,11 +120,11 @@ export function keepBuildingsToHorizon(map: MLMap) {
 export function add3dBuildings(map: MLMap, visible: boolean) {
   map.setLight({ anchor: "viewport", color: "#fff6ea", intensity: 0.55, position: [1.4, 215, 35] });
   if (map.getLayer("building")) map.setLayoutProperty("building", "visibility", visible ? "none" : "visible");
-  if (map.getLayer("merket-3d-buildings")) return;
+  if (map.getLayer("savora-3d-buildings")) return;
   const firstLabel = map.getStyle().layers?.find((l) => l.type === "symbol")?.id;
   map.addLayer(
     {
-      id: "merket-3d-buildings",
+      id: "savora-3d-buildings",
       source: "openmaptiles",
       "source-layer": "building",
       type: "fill-extrusion",
@@ -272,7 +272,7 @@ export function GroceryMap() {
         layout: { "text-field": ["get", "name"], "text-font": ["Noto Sans Regular"], "text-size": 11, "text-offset": [0, 1.2], "text-anchor": "top", "text-optional": true },
         paint: { "text-color": "#2e1e10", "text-halo-color": "#f6ecdf", "text-halo-width": 1.6 },
       });
-      const popup = new maplibregl.Popup({ closeButton: false, offset: 12, className: "merket-popup", maxWidth: "280px" });
+      const popup = new maplibregl.Popup({ closeButton: false, offset: 12, className: "savora-popup", maxWidth: "280px" });
       map.on("mouseenter", "stores-dot", () => (map.getCanvas().style.cursor = "pointer"));
       map.on("mouseleave", "stores-dot", () => (map.getCanvas().style.cursor = ""));
       map.on("click", "stores-dot", (e) => {
@@ -292,7 +292,7 @@ export function GroceryMap() {
         }
         const btn = (ev.target as HTMLElement).closest("[data-act='shop']") as HTMLElement | null;
         if (btn?.dataset.id) {
-          runRef.current({ tool: "merket_another_store", args: { store: btn.dataset.id } }, "ui");
+          runRef.current({ tool: "savora_another_store", args: { store: btn.dataset.id } }, "ui");
           popup.remove();
         }
       });
@@ -356,7 +356,7 @@ export function GroceryMap() {
       el.title = `${q.store.name} — ${KINDS[q.store.kind].label}${q.store.cuisines?.length ? ` (${q.store.cuisines.join(", ")})` : ""}`;
       el.addEventListener("click", (e) => {
         e.stopPropagation();
-        new maplibregl.Popup({ closeButton: false, offset: 18, className: "merket-popup", maxWidth: "280px" })
+        new maplibregl.Popup({ closeButton: false, offset: 18, className: "savora-popup", maxWidth: "280px" })
           .setLngLat([q.store.location.lng, q.store.location.lat])
           .setHTML(popupHtml(q, hasItems))
           .addTo(map);
@@ -400,7 +400,7 @@ export function GroceryMap() {
     const map = mapRef.current;
     setMode3d(three);
     if (!map) return;
-    map.setLayoutProperty("merket-3d-buildings", "visibility", three ? "visible" : "none");
+    map.setLayoutProperty("savora-3d-buildings", "visibility", three ? "visible" : "none");
     if (map.getLayer("building")) map.setLayoutProperty("building", "visibility", three ? "none" : "visible");
     // 3D: stay at zooms that have building data so everything in view is extruded.
     map.setMinZoom(three ? 13 : 0);

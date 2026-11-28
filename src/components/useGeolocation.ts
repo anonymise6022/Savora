@@ -65,7 +65,7 @@ export function requestGps(patch: ReturnType<typeof useApp>["patch"], shouldAppl
     (pos) => {
       const here = { lat: pos.coords.latitude, lng: pos.coords.longitude };
       if (!inOntario(here.lat, here.lng)) {
-        set("outside", "Merket covers Ontario for now — showing a Toronto demo location. Search any Ontario address instead.");
+        set("outside", "Savora covers Ontario for now — showing a Toronto demo location. Search any Ontario address instead.");
         return;
       }
       if (!shouldApply()) return;

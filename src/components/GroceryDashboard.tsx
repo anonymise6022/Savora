@@ -39,7 +39,7 @@ export function GroceryDashboard() {
         <div className="flex items-center justify-between px-5 pb-3 pt-4">
           <div className="flex items-center gap-2">
             <button
-              onClick={() => run({ tool: "merket_go_home", args: {} }, "ui")}
+              onClick={() => run({ tool: "savora_go_home", args: {} }, "ui")}
               className="inline-flex items-center gap-1.5 rounded-xl bg-white/10 px-2.5 py-1.5 text-[12.5px] font-semibold text-white ring-1 ring-white/15 transition hover:bg-white/20"
               title="Back to the homepage to search for something else"
             >

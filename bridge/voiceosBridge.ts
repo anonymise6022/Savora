@@ -2,7 +2,7 @@
  * VoiceOS ⇄ browser bridge — shared by the Vite dev server and the production
  * server (server/index.ts).
  *
- * VoiceOS reaches Merket's tools (defined in voiceos-integration/voiceos.integration.json):
+ * VoiceOS reaches Savora's tools (defined in voiceos-integration/voiceos.integration.json):
  *  1. MCP over HTTP:  /mcp            (local dev; the "default" session)
  *                     /mcp/<code>     (deployed: one pairing code per browser)
  *  2. MCP over stdio via voiceos-integration/server.ts → POST /api/voiceos/command
@@ -36,7 +36,7 @@ const DEFAULT_SESSION = "default";
 const SESSION_RE = /^[a-z0-9]{4,32}$/;
 const MANIFEST_PATH = fileURLToPath(new URL("../voiceos-integration/voiceos.integration.json", import.meta.url));
 /** Remembers the last VoiceOS contact per session so a server restart doesn't show "not linked". */
-const LINK_STATE = fileURLToPath(new URL("../node_modules/.cache/merket-voiceos-link.json", import.meta.url));
+const LINK_STATE = fileURLToPath(new URL("../node_modules/.cache/savora-voiceos-link.json", import.meta.url));
 
 function loadTools(): ManifestTool[] {
   return (JSON.parse(readFileSync(MANIFEST_PATH, "utf8")) as { tools: ManifestTool[] }).tools;
@@ -95,16 +95,16 @@ export function createBridge() {
     for (const res of session(id).clients) res.write(frame);
   }
 
-  /** Send a tool call to the paired Merket tab(s) and wait for the result. */
+  /** Send a tool call to the paired Savora tab(s) and wait for the result. */
   async function dispatch(id: string, tool: string, args: Record<string, unknown>): Promise<AppReply> {
     if (session(id).clients.size === 0) {
-      return { ok: false, error: "Merket isn't open in your browser right now. Open it, then ask again." };
+      return { ok: false, error: "Savora isn't open in your browser right now. Open it, then ask again." };
     }
     const reqId = randomUUID();
     return new Promise<AppReply>((resolve) => {
       const timer = setTimeout(() => {
         pending.delete(reqId);
-        resolve({ ok: false, error: "Merket didn't respond in time. Is the tab still open?" });
+        resolve({ ok: false, error: "Savora didn't respond in time. Is the tab still open?" });
       }, COMMAND_TIMEOUT_MS);
       pending.set(reqId, { resolve: (p) => resolve(p as AppReply), timer });
       broadcast(id, "command", { id: reqId, tool, args, at: Date.now() });
@@ -115,7 +115,7 @@ export function createBridge() {
     const s = session(id);
     const was = status(id).integrationLinked;
     s.httpSeen = Date.now();
-    s.info = { integration: "com.merket.grocery", transport: "http", client: client ?? s.info.client ?? "unknown" };
+    s.info = { integration: "com.savora.grocery", transport: "http", client: client ?? s.info.client ?? "unknown" };
     if (s.info.client === "voiceos") saveLinks();
     if (!was) broadcast(id, "status", status(id));
   }
@@ -124,7 +124,7 @@ export function createBridge() {
   function makeMcpServer(id: string) {
     const tools = loadTools();
     const names = new Set(tools.map((t) => t.name));
-    const server = new Server({ name: "merket", version: "1.0.0" }, { capabilities: { tools: {} } });
+    const server = new Server({ name: "savora", version: "1.0.0" }, { capabilities: { tools: {} } });
     server.setRequestHandler(ListToolsRequestSchema, async () => ({
       tools: tools.map((t) => ({ name: t.name, title: t.title, description: t.description, inputSchema: t.inputSchema, ...(t.annotations ? { annotations: t.annotations } : {}) })),
     }));
@@ -137,7 +137,7 @@ export function createBridge() {
         return { isError: true, content: [{ type: "text" as const, text: JSON.stringify({ error: reply.error, ...(reply.data ?? {}), ...glance }) }] };
       }
       const blocks = (reply.glance ?? []).slice(0, 3);
-      const glance = { _voiceos_glance: { blocks: blocks.length ? blocks : [{ type: "header", icon: "check", title: "Merket updated" }] } };
+      const glance = { _voiceos_glance: { blocks: blocks.length ? blocks : [{ type: "header", icon: "check", title: "Savora updated" }] } };
       return { content: [{ type: "text" as const, text: JSON.stringify({ ...reply.data, ...glance }) }] };
     });
     return server;
@@ -271,7 +271,7 @@ export function createBridge() {
 export function voiceosBridge(): Plugin {
   const bridge = createBridge();
   return {
-    name: "merket-voiceos-bridge",
+    name: "savora-voiceos-bridge",
     configureServer(server) {
       server.middlewares.use(bridge.middleware);
     },

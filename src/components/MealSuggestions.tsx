@@ -12,7 +12,7 @@ export function MealSuggestions() {
     <Section title="Cook next with these" icon={<Sparkles className="h-3.5 w-3.5" />}>
       {state.suggestions.length === 0 ? (
         <button
-          onClick={() => run({ tool: "merket_suggest_meal", args: {} }, "ui")}
+          onClick={() => run({ tool: "savora_suggest_meal", args: {} }, "ui")}
           className="flex w-full items-center justify-between rounded-2xl bg-white/[0.03] px-3 py-3 text-left text-[13px] text-white/70 hover:bg-white/[0.06]"
         >
           Find another cheap meal that reuses these ingredients
@@ -33,7 +33,7 @@ export function MealSuggestions() {
                 </div>
                 <div className="text-right">
                   <div className="tabular text-[14px] font-semibold text-mint">+{money(s.extraCost)}</div>
-                  <button onClick={() => run({ tool: "merket_plan_meal", args: { meal: s.recipeName } }, "ui")} className="text-[11.5px] text-white/55 hover:text-white">
+                  <button onClick={() => run({ tool: "savora_plan_meal", args: { meal: s.recipeName } }, "ui")} className="text-[11.5px] text-white/55 hover:text-white">
                     Cook this →
                   </button>
                 </div>
