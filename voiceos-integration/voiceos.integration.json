@@ -126,7 +126,7 @@
           "near": {
             "type": "string",
             "maxLength": 120,
-            "description": "Ontario place to shop near instead of the current location (city, neighbourhood or address), e.g. 'Markham', 'Richmond Hill', 'Scarborough'."
+            "description": "Where to shop for THIS request, whenever the user's message names any place (city, neighbourhood, address, campus) — e.g. 'pad thai near Scarborough' → near 'Scarborough'. Each new request with a place moves the search there; omit it when no place is mentioned (Savora keeps the last area). Keep the dish name in meal without the place."
           },
           "recipe": {
             "type": "object",
@@ -403,7 +403,7 @@
           "near": {
             "type": "string",
             "maxLength": 120,
-            "description": "Ontario place to shop near, if the user names one."
+            "description": "Where to shop for THIS request, whenever the user's message names any place (city, neighbourhood, address, campus) — e.g. 'pad thai near Scarborough' → near 'Scarborough'. Each new request with a place moves the search there; omit it when no place is mentioned (Savora keeps the last area). Keep the dish name in meal without the place."
           }
         },
         "additionalProperties": false

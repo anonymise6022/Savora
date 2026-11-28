@@ -4,7 +4,7 @@ import { DEMO_LOCATION, STORE_BY_ID, DIRECTORY_META } from "./data/stores";
 import { KINDS, kindsFromText } from "./data/storeKinds";
 import { RECIPE_BY_ID, registerRecipes } from "./data/recipes";
 import { recipeFromRaw, slug } from "./data/autoIngredients";
-import { resolvePlace } from "./data/places";
+import { extractPlacePhrase, resolvePlace } from "./data/places";
 import { getIngredient } from "./data/ingredients";
 import { compareStores, packsFor, usedCost, type Comparison, type ShoppingItem } from "./engine/pricing";
 import { convertAmount, findCheaperAlternative, itemsForRecipe, planMeals, suggestMeals, type MealPlanResult, type MealSuggestion } from "./engine/planner";
@@ -103,6 +103,28 @@ export interface CustomRecipeArg {
   ingredients: { name: string; quantity?: string }[];
   steps?: string[];
   description?: string;
+}
+
+/**
+ * Where does this request want to shop? An explicit `near`, an address the app
+ * already geocoded, or a place named inside the dish text ("pad thai near
+ * Scarborough"). Returns the dish text with the place removed.
+ */
+function requestedArea(meal: string | undefined, near: string | undefined, resolved: ResolvedPlace | undefined) {
+  let dish = (meal ?? "").trim();
+  let place = near?.trim() || undefined;
+  if (!place && !resolved && dish) {
+    const ex = extractPlacePhrase(dish);
+    if (ex && resolvePlace(ex.phrase)) {
+      place = ex.phrase;
+      dish = ex.cleaned || dish;
+    }
+  } else if (place && dish) {
+    // VoiceOS sometimes passes the place in both fields — drop it from the dish.
+    const ex = extractPlacePhrase(dish);
+    if (ex) dish = ex.cleaned || dish;
+  }
+  return { dish, place, resolved };
 }
 
 /** Move the search area to a named Ontario place. Returns null if it can't be found. */
@@ -228,17 +250,22 @@ export function executeCommand(state: AppState, cmd: Command): { state: AppState
     case "savora_plan_meal": {
       // "…I live in Markham" → shop there instead of the current location.
       let moved: string | null = null;
-      if (cmd.args.near || cmd.args._resolved) {
-        const loc = locate(state, cmd.args.near, cmd.args._resolved);
-        if (!loc) return fail(`I couldn't find "${cmd.args.near}" in Ontario. Try a city or neighbourhood like Markham or Scarborough.`);
-        state = loc.state;
-        moved = loc.label;
+      let missedPlace: string | null = null;
+      const area = requestedArea(cmd.args.meal, cmd.args.near, cmd.args._resolved);
+      const mealText = area.dish;
+      if (area.place || area.resolved) {
+        const loc = locate(state, area.place, area.resolved);
+        // Can't find the place? Keep going in the current area rather than failing the whole request.
+        if (loc) {
+          state = loc.state;
+          moved = loc.label;
+        } else missedPlace = area.place ?? null;
       }
-      let recipe = resolveRecipe(cmd.args.meal ?? "");
+      let recipe = resolveRecipe(mealText);
       // Not in the library: use the recipe the VoiceOS model wrote, priced on real stores.
       if (!recipe && cmd.args.recipe?.ingredients?.length) {
         const r = cmd.args.recipe;
-        const name = (r.name || cmd.args.meal || "Custom recipe").trim();
+        const name = (r.name || mealText || "Custom recipe").trim();
         recipe = recipeFromRaw({
           id: `custom_${slug(name)}`,
           name: name.replace(/\b\w/g, (c) => c.toUpperCase()),
@@ -254,7 +281,7 @@ export function executeCommand(state: AppState, cmd: Command): { state: AppState
       }
       let closestFor: string | null = null;
       if (!recipe) {
-        const asked = (cmd.args.meal ?? "").trim();
+        const asked = mealText;
         const hits = searchRecipes(asked, { limit: 6 });
         const close = hits.find((h) => closeEnough(h) && h.score >= CLOSEST_MATCH_SCORE);
         if (close) {
@@ -268,6 +295,7 @@ export function executeCommand(state: AppState, cmd: Command): { state: AppState
           const ideas = [...new Set([...sensible.slice(0, 3), ...POPULAR_IDEAS])].slice(0, 5);
           const nice = asked.replace(/\b\w/g, (c) => c.toUpperCase()) || "that dish";
           next = { ...state, pendingRecipe: { name: nice, at: Date.now(), ideas, typed: !!cmd.args._typed } };
+          if (moved) next.location = state.location;
           return {
             state: next,
             result: {
@@ -315,6 +343,7 @@ export function executeCommand(state: AppState, cmd: Command): { state: AppState
       if (next.budget != null && r && r.itemsTotal > next.budget) say += ` That's ${money(r.itemsTotal - next.budget)} over your ${money(next.budget)} budget.`;
       if (closestFor) say = `Here's ${recipe.name}, the closest recipe to ${closestFor}. ` + say.replace(/^[^:]+: /, "It's ");
       if (moved) say = `Shopping near ${moved}. ` + say;
+      if (missedPlace) say = `I couldn't find "${missedPlace}", so I kept ${state.location.label}. ` + say;
       if (closestFor) extra.closest_match = { requested: closestFor, shown: recipe.name, hint: "If the user wants exactly the requested dish, call savora_plan_meal again with `recipe`." };
       if (recipe.origin === "custom") say += " (Recipe written by VoiceOS; prices are Savora estimates.)";
       label = `Planned ${recipe.name}${moved ? ` · ${moved}` : ""}`;
@@ -494,12 +523,12 @@ export function executeCommand(state: AppState, cmd: Command): { state: AppState
     }
 
     case "savora_meal_plan": {
-      if (cmd.args.near || cmd.args._resolved) {
-        const loc = locate(state, cmd.args.near, cmd.args._resolved);
-        if (!loc) return fail(`I couldn't find "${cmd.args.near}" in Ontario.`);
-        state = loc.state;
+      const planArea = requestedArea(cmd.args.meal, cmd.args.near, cmd.args._resolved);
+      if (planArea.place || planArea.resolved) {
+        const loc = locate(state, planArea.place, planArea.resolved);
+        if (loc) state = loc.state;
       }
-      const seed = cmd.args.meal ? resolveRecipe(cmd.args.meal) : state.recipeId ? RECIPE_BY_ID[state.recipeId] : null;
+      const seed = planArea.dish ? resolveRecipe(planArea.dish) : state.recipeId ? RECIPE_BY_ID[state.recipeId] : null;
       const plan = planMeals({
         days: cmd.args.days ?? 3,
         budget: cmd.args.budget ?? state.budget,

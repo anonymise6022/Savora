@@ -135,6 +135,43 @@ const norm = (s: string) =>
     .replace(/\s+/g, " ")
     .trim()} `;
 
+/**
+ * Pull a location out of a free-text request ("pad thai near Scarborough",
+ * "I live in Markham and want biryani"). Only phrases introduced by a location
+ * word count, so dishes like "chicken in coconut sauce" or "New York
+ * cheesecake" aren't mistaken for places.
+ *  - strong: "near / around / by / close to / I live in / I'm in / shop in …"
+ *  - weak:   plain "in / at …" — only trusted if it names a known Ontario place
+ */
+export function extractPlacePhrase(text: string): { phrase: string; strong: boolean; cleaned: string } | null {
+  const t = ` ${text.replace(/\s+/g, " ").trim()} `;
+  const re =
+    /\s(near|around|by|close to|next to|i live in|i'm in|im in|i am in|i'm at|i am at|i'm near|i live near|i live by|shop in|shopping in|stores in|groceries in|over in|living in|based in|in|at)\s+(.+?)(?=$|\s*[,.!?;]|\s+(?:and|but|for|with|under|today|tonight|please|cheap|cheaply|on a budget|i want|i wanna|i'd like|make|cook)\b)/gi;
+  let best: { phrase: string; strong: boolean; start: number; end: number } | null = null;
+  for (const m of t.matchAll(re)) {
+    const prep = m[1].toLowerCase();
+    const phrase = m[2].trim();
+    if (!phrase || phrase.length < 2) continue;
+    const strong = !/^(in|at)$/.test(prep);
+    // Weak "in X" only counts when X is a known place.
+    if (!strong && !resolvePlace(phrase)) continue;
+    if (!best || strong) best = { phrase, strong, start: m.index!, end: m.index! + m[0].length };
+  }
+  if (!best) return null;
+  // "100 Queen St W, Toronto" / "Unionville, Markham, ON": keep the city/province that follows a comma.
+  const tail = t.slice(best.end).match(/^\s*,\s*([A-Za-z][\w.'-]*(?:\s+[A-Za-z][\w.'-]*){0,2})(?:\s*,\s*(?:on|ontario|canada))?(?=\s*(?:$|[,.!?;]|\s+(?:and|but|for|with)\b))/i);
+  if (tail && (resolvePlace(tail[1]) || /^(on|ontario|canada)$/i.test(tail[1]))) {
+    best.phrase = `${best.phrase}, ${tail[1]}`;
+    best.end += tail[0].length;
+  }
+  const cleaned = (t.slice(0, best.start) + " " + t.slice(best.end))
+    .replace(/\b(i live|i'm|im|i am)\s*$/i, "")
+    .replace(/\s+/g, " ")
+    .replace(/\s+,/g, ",")
+    .replace(/^[\s,]+|[\s,]+$/g, "");
+  return { phrase: best.phrase, strong: best.strong, cleaned };
+}
+
 /** Find a known Ontario place mentioned in text ("I live in Richmond Hill"). Longest match wins. */
 export function resolvePlace(text: string): (LatLng & { label: string }) | null {
   const q = norm(text);

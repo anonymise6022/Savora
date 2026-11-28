@@ -80,12 +80,29 @@ export function requestGps(patch: ReturnType<typeof useApp>["patch"], shouldAppl
 }
 
 /** Geocode an Ontario place with OpenStreetMap Nominatim (free, ~1 request/second). */
-export async function searchPlaces(q: string): Promise<{ label: string; lat: number; lng: number }[]> {
-  const url = `https://nominatim.openstreetmap.org/search?format=jsonv2&limit=6&countrycodes=ca&viewbox=-95.2,57,-74.3,41.6&bounded=1&q=${encodeURIComponent(q)}`;
-  const res = await fetch(url, { headers: { "Accept-Language": "en-CA" } });
+type Place = { label: string; lat: number; lng: number };
+
+/** Ontario place/address search: OpenStreetMap Nominatim, with Photon (also OSM) as a fallback. */
+export async function searchPlaces(q: string): Promise<Place[]> {
+  try {
+    const url = `https://nominatim.openstreetmap.org/search?format=jsonv2&limit=6&countrycodes=ca&viewbox=-95.2,57,-74.3,41.6&bounded=1&q=${encodeURIComponent(q)}`;
+    const res = await fetch(url, { headers: { "Accept-Language": "en-CA" } });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    const rows = (await res.json()) as { display_name: string; lat: string; lon: string }[];
+    if (rows.length) return rows.map((r) => ({ label: r.display_name.split(", ").slice(0, 3).join(", "), lat: Number(r.lat), lng: Number(r.lon) }));
+  } catch {
+    /* rate-limited or blocked — try Photon */
+  }
+  const res = await fetch(`https://photon.komoot.io/api/?limit=6&lang=en&bbox=-95.2,41.6,-74.3,57&q=${encodeURIComponent(q)}`);
   if (!res.ok) throw new Error(`Search failed (HTTP ${res.status})`);
-  const rows = (await res.json()) as { display_name: string; lat: string; lon: string }[];
-  return rows.map((r) => ({ label: r.display_name.split(", ").slice(0, 3).join(", "), lat: Number(r.lat), lng: Number(r.lon) }));
+  const j = (await res.json()) as { features: { geometry: { coordinates: [number, number] }; properties: Record<string, string> }[] };
+  return j.features
+    .filter((f) => !f.properties.state || f.properties.state === "Ontario")
+    .map((f) => {
+      const p = f.properties;
+      const label = [p.name ?? [p.housenumber, p.street].filter(Boolean).join(" "), p.city ?? p.locality ?? p.district].filter(Boolean).join(", ");
+      return { label: label || q, lat: f.geometry.coordinates[1], lng: f.geometry.coordinates[0] };
+    });
 }
 
 export function setManualLocation(patch: ReturnType<typeof useApp>["patch"], p: { label: string; lat: number; lng: number }) {
