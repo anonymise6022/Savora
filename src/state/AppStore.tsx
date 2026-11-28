@@ -24,6 +24,8 @@ interface Ctx {
   derived: ReturnType<typeof derive>;
   run: (cmd: Command, source: CommandSource) => CommandResult;
   patch: (p: Partial<AppState>) => void;
+  /** Latest state right now (not the last render's). */
+  getState: () => AppState;
   setView: (v: View) => void;
   activity: ActivityEntry[];
   lastVoice: ActivityEntry | null;
@@ -59,6 +61,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const setView = useCallback((v: View) => patch({ view: v }), [patch]);
+  const getState = useCallback(() => stateRef.current, []);
 
   useEffect(() => {
     const t = setTimeout(() => saveSession(state), 250);
@@ -68,7 +71,7 @@ export function AppStoreProvider({ children }: { children: ReactNode }) {
   const derived = useMemo(() => derive(state), [state]);
   const lastVoice = activity.find((a) => a.source !== "ui") ?? null;
 
-  return <AppCtx.Provider value={{ state, derived, run, patch, setView, activity, lastVoice }}>{children}</AppCtx.Provider>;
+  return <AppCtx.Provider value={{ state, derived, run, patch, getState, setView, activity, lastVoice }}>{children}</AppCtx.Provider>;
 }
 
 export function useApp() {

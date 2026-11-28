@@ -20,15 +20,31 @@ import { fileURLToPath } from "node:url";
 import { Server } from "@modelcontextprotocol/sdk/server/index.js";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 import { CallToolRequestSchema, ListToolsRequestSchema } from "@modelcontextprotocol/sdk/types.js";
+import { runOnServer } from "./serverEngine";
+import type { Snapshot } from "../src/core/snapshot";
 
 type Pending = { resolve: (payload: unknown) => void; timer: NodeJS.Timeout };
 type ManifestTool = { name: string; title?: string; description: string; inputSchema: Record<string, unknown>; annotations?: Record<string, unknown> };
 type AppReply =
   | { ok: true; say: string; data: Record<string, unknown>; glance: Record<string, unknown>[] }
   | { ok: false; error: string; data?: Record<string, unknown> };
-type Session = { clients: Set<ServerResponse>; stdioSeen: number; httpSeen: number; info: Record<string, unknown> };
+type Session = {
+  clients: Set<ServerResponse>;
+  stdioSeen: number;
+  httpSeen: number;
+  info: Record<string, unknown>;
+  /** Latest known app state for this session (from the tab, or from commands run on the server). */
+  snap?: Snapshot;
+  rev: number;
+  /** The server ran commands while no tab was connected; the tab should adopt `snap` when it reconnects. */
+  serverAhead: boolean;
+  /** Last time a tab in this session made any request (frozen tabs keep the stream open but go quiet). */
+  clientSeen: number;
+};
 
-const COMMAND_TIMEOUT_MS = 12_000;
+const COMMAND_TIMEOUT_MS = 8_000;
+/** A tab that hasn't made any request for this long is treated as asleep. */
+const TAB_QUIET_MS = 90_000;
 const HEARTBEAT_FRESH_MS = 15_000;
 /** VoiceOS talks to HTTP MCP servers on demand, so count recent contact as linked. */
 const HTTP_MCP_FRESH_MS = 12 * 60 * 60_000;
@@ -69,7 +85,7 @@ export function createBridge() {
     let s = sessions.get(id);
     if (!s) {
       const r = remembered[id];
-      s = { clients: new Set(), stdioSeen: 0, httpSeen: r?.info?.client === "voiceos" ? r.at : 0, info: r?.info ?? {} };
+      s = { clients: new Set(), stdioSeen: 0, httpSeen: r?.info?.client === "voiceos" ? r.at : 0, info: r?.info ?? {}, rev: 0, serverAhead: false, clientSeen: 0 };
       sessions.set(id, s);
     }
     return s;
@@ -95,20 +111,39 @@ export function createBridge() {
     for (const res of session(id).clients) res.write(frame);
   }
 
-  /** Send a tool call to the paired Savora tab(s) and wait for the result. */
-  async function dispatch(id: string, tool: string, args: Record<string, unknown>): Promise<AppReply> {
-    if (session(id).clients.size === 0) {
-      return { ok: false, error: "Savora isn't open in your browser right now. Open it, then ask again." };
+  /** No tab connected (asleep, closed, server just restarted): run the command here instead. */
+  async function runHere(id: string, tool: string, args: Record<string, unknown>): Promise<AppReply> {
+    const s = session(id);
+    try {
+      const { reply, snapshot } = await runOnServer(s.snap, tool, args);
+      if (snapshot) {
+        s.snap = snapshot;
+        s.rev++;
+        s.serverAhead = true;
+        broadcast(id, "state", { rev: s.rev, snapshot }); // in case a tab is connecting right now
+      }
+      return reply as AppReply;
+    } catch (err) {
+      return { ok: false, error: `Savora hit a problem: ${err instanceof Error ? err.message : String(err)}` };
     }
+  }
+
+  /** Send a tool call to the paired Savora tab(s); if none answers, run it on the server. */
+  async function dispatch(id: string, tool: string, args: Record<string, unknown>): Promise<AppReply> {
+    const s0 = session(id);
+    // No tab, or a tab that's gone quiet (frozen in the background): answer from the server right away.
+    if (s0.clients.size === 0 || Date.now() - s0.clientSeen > TAB_QUIET_MS) return runHere(id, tool, args);
     const reqId = randomUUID();
-    return new Promise<AppReply>((resolve) => {
+    const fromTab = await new Promise<AppReply | null>((resolve) => {
       const timer = setTimeout(() => {
         pending.delete(reqId);
-        resolve({ ok: false, error: "Savora didn't respond in time. Is the tab still open?" });
+        resolve(null);
       }, COMMAND_TIMEOUT_MS);
       pending.set(reqId, { resolve: (p) => resolve(p as AppReply), timer });
       broadcast(id, "command", { id: reqId, tool, args, at: Date.now() });
     });
+    // A frozen/background tab may hold the connection open but never answer.
+    return fromTab ?? runHere(id, tool, args);
   }
 
   function markHttpContact(id: string, client?: string) {
@@ -148,7 +183,7 @@ export function createBridge() {
       let body = "";
       req.on("data", (c) => {
         body += c;
-        if (body.length > 256_000) reject(new Error("body too large"));
+        if (body.length > 2_000_000) reject(new Error("body too large"));
       });
       req.on("end", () => {
         try {
@@ -227,6 +262,8 @@ export function createBridge() {
 
     if (!path.startsWith("/api/voiceos/")) return next();
     const id = sessionFrom(u.searchParams.get("session"));
+    // Any request from the tab itself (events/status/sync/result) proves it's awake.
+    if (path !== "/api/voiceos/command" && path !== "/api/voiceos/heartbeat") session(id).clientSeen = Date.now();
 
     try {
       // Browser subscribes to its session's VoiceOS commands.
@@ -234,6 +271,8 @@ export function createBridge() {
         res.writeHead(200, { "Content-Type": "text/event-stream", "Cache-Control": "no-cache, no-transform", Connection: "keep-alive", "X-Accel-Buffering": "no" });
         res.write(`event: status\ndata: ${JSON.stringify(status(id))}\n\n`);
         const s = session(id);
+        // Catch the tab up on anything VoiceOS did while it was away.
+        if (s.serverAhead && s.snap) res.write(`event: state\ndata: ${JSON.stringify({ rev: s.rev, snapshot: s.snap })}\n\n`);
         s.clients.add(res);
         const ka = setInterval(() => res.write(`: keepalive\n\n`), 15_000);
         req.on("close", () => {
@@ -267,16 +306,34 @@ export function createBridge() {
         return send(res, !result.ok && session(sid).clients.size === 0 ? 503 : 200, result);
       }
 
-      // Browser returns the outcome of a command.
+      // Browser returns the outcome of a command (plus its new state).
       if (path === "/api/voiceos/result" && req.method === "POST") {
         const body = (await readJson(req)) ?? {};
+        if (body?.snapshot) {
+          const s = session(id);
+          s.snap = body.snapshot;
+          s.rev++;
+          s.serverAhead = false;
+        }
         const p = pending.get(body?.id);
         if (p) {
           clearTimeout(p.timer);
           pending.delete(body.id);
           p.resolve(body.payload);
         }
-        return send(res, 200, { ok: true, accepted: !!p });
+        return send(res, 200, { ok: true, accepted: !!p, rev: session(id).rev });
+      }
+
+      // Browser keeps the server's copy of its state current (button clicks, typed changes).
+      if (path === "/api/voiceos/sync" && req.method === "POST") {
+        const body = (await readJson(req)) ?? {};
+        const s = session(id);
+        if (body?.snapshot) {
+          s.snap = body.snapshot;
+          s.rev++;
+          s.serverAhead = false;
+        }
+        return send(res, 200, { ok: true, rev: s.rev });
       }
 
       return send(res, 404, { ok: false, error: "Unknown VoiceOS bridge route." });

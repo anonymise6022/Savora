@@ -12,6 +12,7 @@ import { useApp } from "../state/AppStore";
 import type { Command, ToolName } from "../core/state";
 import { prepareCommand } from "./prepare";
 import { sessionQuery } from "./pairing";
+import { applySnapshot, makeSnapshot, type Snapshot } from "../core/snapshot";
 
 const TOOLS: ToolName[] = [
   "savora_plan_meal",
@@ -45,7 +46,12 @@ interface VoiceCtx {
 const Ctx = createContext<VoiceCtx>({ bridge: "connecting", linked: false, processing: null, lastCall: null });
 
 export function VoiceOSProvider({ children }: { children: ReactNode }) {
-  const { run } = useApp();
+  const { run, patch, getState, state: appState } = useApp();
+  const patchRef = useRef(patch);
+  patchRef.current = patch;
+  const getStateRef = useRef(getState);
+  getStateRef.current = getState;
+  const lastRev = useRef(0);
   const runRef = useRef(run);
   runRef.current = run;
   const [bridge, setBridge] = useState<BridgeStatus>("connecting");
@@ -68,6 +74,19 @@ export function VoiceOSProvider({ children }: { children: ReactNode }) {
       setBridge("offline");
       if (es?.readyState === EventSource.CLOSED && !retry) retry = setTimeout(() => ((retry = null), connect()), 2000);
     };
+    // The server ran commands while this tab was away (asleep/closed): adopt that state.
+    es.addEventListener("state", (e) => {
+      try {
+        const { rev, snapshot } = JSON.parse((e as MessageEvent).data) as { rev: number; snapshot: Snapshot };
+        if (rev <= lastRev.current) return;
+        lastRev.current = rev;
+        const local = getStateRef.current();
+        const adopted = applySnapshot(snapshot);
+        patchRef.current({ ...adopted, platform: local.platform, directoryVersion: local.directoryVersion, libraryVersion: local.libraryVersion, navRequest: null });
+      } catch {
+        /* ignore malformed state */
+      }
+    });
     es.addEventListener("status", (e) => {
       const s = JSON.parse((e as MessageEvent).data);
       setLinked(!!s.integrationLinked);
@@ -95,11 +114,17 @@ export function VoiceOSProvider({ children }: { children: ReactNode }) {
           setProcessing(null);
         }
       }
-      await fetch("/api/voiceos/result", {
+      // Send the result plus our new state, so the server can carry on if this tab goes to sleep.
+      await fetch(`/api/voiceos/result?${sessionQuery()}`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ id, payload }),
-      }).catch(() => {});
+        body: JSON.stringify({ id, payload, snapshot: makeSnapshot(getStateRef.current()) }),
+      })
+        .then((r) => r.json())
+        .then((j: { rev?: number }) => {
+          if (j.rev) lastRev.current = j.rev;
+        })
+        .catch(() => {});
     });
 
     };
@@ -131,6 +156,23 @@ export function VoiceOSProvider({ children }: { children: ReactNode }) {
       document.removeEventListener("visibilitychange", onVisible);
     };
   }, []);
+
+  useEffect(() => {
+    if (bridge !== "ready") return;
+    const t = setTimeout(() => {
+      fetch(`/api/voiceos/sync?${sessionQuery()}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ snapshot: makeSnapshot(getStateRef.current()) }),
+      })
+        .then((r) => r.json())
+        .then((j: { rev?: number }) => {
+          if (j.rev) lastRev.current = j.rev;
+        })
+        .catch(() => {});
+    }, 1200);
+    return () => clearTimeout(t);
+  }, [appState, bridge]);
 
   return <Ctx.Provider value={{ bridge, linked, processing, lastCall }}>{children}</Ctx.Provider>;
 }
