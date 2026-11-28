@@ -174,6 +174,27 @@ export function createBridge() {
     const u = new URL(req.url ?? "/", "http://x");
     const path = u.pathname;
 
+    // ---- Wrong VoiceOS link? Say so in VoiceOS's own log instead of returning HTML.
+    // On a deployed site every browser has its own /mcp/<code>; the bare site
+    // URL (or /mcp with no code) can't reach anyone's tab.
+    const host = String(req.headers.host ?? "");
+    const isLocalHost = /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/.test(host);
+    if (!isLocalHost && req.method === "POST" && (path === "/" || path === "/mcp" || path === "/mcp/")) {
+      res.statusCode = 400;
+      res.setHeader("Content-Type", "application/json");
+      res.end(
+        JSON.stringify({
+          jsonrpc: "2.0",
+          id: null,
+          error: {
+            code: -32001,
+            message: `This is the website address, not your VoiceOS link. Open https://${host}, click "Connect VoiceOS" and paste the link it shows (it ends in /mcp/ followed by your code).`,
+          },
+        }),
+      );
+      return;
+    }
+
     // ---- MCP over HTTP (Streamable HTTP, stateless) ----------------------------
     const mcp = path.match(/^\/mcp(?:\/([a-z0-9]{4,32}))?\/?$/);
     if (mcp) {
