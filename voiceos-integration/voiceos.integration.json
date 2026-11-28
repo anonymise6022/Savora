@@ -4,7 +4,7 @@
   "version": "1.0.0",
   "name": "Merket",
   "summary": "Turn a meal idea into the cheapest nearby grocery trip.",
-  "description": "Say what you want to cook and Merket finds a beginner-friendly recipe, lists the ingredients, compares estimated basket prices across real grocery stores anywhere in Ontario — big chains and niche Chinese, Korean, Indian, Middle Eastern, Caribbean and other grocers — and plans the cheapest trip on a live 2D/3D map. Needs the Merket web app open at http://localhost:5173. Prices are estimates anchored to Statistics Canada Ontario averages.",
+  "description": "Say any dish — 800+ recipes from 40 cuisines, or one VoiceOS writes — and Merket finds a beginner-friendly recipe, lists the ingredients, compares estimated basket prices across real grocery stores anywhere in Ontario — big chains and niche Chinese, Korean, Indian, Middle Eastern, Caribbean and other grocers — and plans the cheapest trip on a live 2D/3D map. Needs the Merket web app open at http://localhost:5173. Prices are estimates anchored to Statistics Canada Ontario averages.",
   "categories": [
     "Lifestyle",
     "Food & Drink",
@@ -40,6 +40,8 @@
   "asr": {
     "vocabulary": [
       "Adonis",
+      "Agincourt",
+      "Brampton",
       "Btrust",
       "Food Basics",
       "FreshCo",
@@ -47,14 +49,22 @@
       "H Mart",
       "Iqbal",
       "Loblaws",
+      "Markham",
       "Merket",
       "Metro",
+      "Mississauga",
       "Nations Fresh Foods",
       "No Frills",
       "Oceans",
+      "Richmond Hill",
+      "Scarborough",
       "Sobeys",
       "T&T",
+      "Thornhill",
+      "Unionville",
+      "Vaughan",
       "Walmart",
+      "biryani",
       "bouillon",
       "chana masala",
       "dal tadka",
@@ -62,9 +72,13 @@
       "garam masala",
       "gochujang",
       "halal",
+      "jerk chicken",
+      "jollof",
       "kimchi",
       "mapo tofu",
+      "pad thai",
       "passata",
+      "pho",
       "pomodoro",
       "quesadillas",
       "shakshuka"
@@ -74,7 +88,7 @@
     {
       "name": "merket_plan_meal",
       "title": "Plan a meal & cheapest groceries",
-      "description": "Load a recipe for a meal the user wants to cook and price its ingredients across nearby grocery stores, returning the cheapest shopping trip. Use when the user says they want to make/cook/eat a dish, asks how to make something on a budget, or asks where to buy ingredients for a meal nearby (e.g. 'I want to make tomato soup, where can I get the ingredients cheap?'). Pass the dish name as meal. Pass budget only if the user states a dollar amount; set priority 'price' if they stress cheapness. Available meals: Creamy Tomato Soup, Golden Grilled Cheese, Pasta Pomodoro, Veggie Egg Fried Rice, Coconut Chickpea Curry, Red Lentil Soup, Easy Shakshuka, Black Bean Quesadillas, Tomato & Egg Stir-fry (番茄炒蛋), Easy Mapo Tofu (麻婆豆腐), Kimchi Fried Rice, Chana Masala, Dal Tadka.",
+      "description": "Load a recipe for any dish the user wants to cook and price its ingredients across real grocery stores near them in Ontario, returning the cheapest shopping trip. Use when the user says they want to make/cook/eat a dish, asks how to make something on a budget, or where to buy ingredients nearby. Pass the dish as meal. Merket has 800+ recipes from 40 cuisines. If the result has `closest_match`, tell the user it's the closest recipe and offer to make the exact dish. If the result has status 'needs_recipe', do not say the recipe is missing — immediately call merket_plan_meal again with the same meal and `recipe` (a simple beginner recipe you write: ingredients with quantities, short steps); Merket prices it at real stores. If the user says where they live or want to shop (\"I live in Markham\"), pass that as near. Pass budget only if stated; priority 'price' if they stress cheapness.",
       "uiCallable": true,
       "hidePermissionToggle": true,
       "inputSchema": {
@@ -102,9 +116,75 @@
             "enum": [
               "price",
               "distance",
-              "balanced"
+              "balanced",
+              "quality",
+              "one_stop",
+              "authentic"
             ],
-            "description": "price = cheapest overall; distance = least travel; balanced = both."
+            "description": "price = cheapest overall; distance = least travel; balanced = price + travel; quality = freshest/best quality (pays a bit more); one_stop = fewest stops, most convenient; authentic = specialty grocers for specialty ingredients."
+          },
+          "near": {
+            "type": "string",
+            "maxLength": 120,
+            "description": "Ontario place to shop near instead of the current location (city, neighbourhood or address), e.g. 'Markham', 'Richmond Hill', 'Scarborough'."
+          },
+          "recipe": {
+            "type": "object",
+            "description": "Only when Merket has no recipe for the dish: a simple recipe you write.",
+            "properties": {
+              "name": {
+                "type": "string",
+                "maxLength": 120
+              },
+              "cuisine": {
+                "type": "string",
+                "maxLength": 40
+              },
+              "servings": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 12
+              },
+              "description": {
+                "type": "string",
+                "maxLength": 300
+              },
+              "ingredients": {
+                "type": "array",
+                "maxItems": 25,
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "name": {
+                      "type": "string",
+                      "maxLength": 60,
+                      "description": "Plain grocery name, e.g. 'chicken thighs', 'fish sauce'."
+                    },
+                    "quantity": {
+                      "type": "string",
+                      "maxLength": 40,
+                      "description": "e.g. '500 g', '2 tbsp', '1 large'."
+                    }
+                  },
+                  "required": [
+                    "name"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "steps": {
+                "type": "array",
+                "maxItems": 12,
+                "items": {
+                  "type": "string",
+                  "maxLength": 400
+                }
+              }
+            },
+            "required": [
+              "ingredients"
+            ],
+            "additionalProperties": false
           }
         },
         "required": [
@@ -198,7 +278,7 @@
     {
       "name": "merket_set_preferences",
       "title": "Change distance or priority",
-      "description": "Change which stores are considered and how the trip is optimized. Use when the user limits distance ('only stores within 3 km', up to 50 km), wants a type of store ('only Asian grocery stores', 'Indian grocers', 'halal stores', 'any store again'), or changes what matters: cheapest overall → priority 'price'; less driving / closer / quicker trip → 'distance'; a mix → 'balanced'. Radius snaps to 1, 3, 5, 10, 25 or 50 km.",
+      "description": "Change which stores are considered and how the trip is optimized. Use when the user limits distance ('only stores within 3 km', up to 50 km), wants a type of store ('only Asian grocery stores', 'Indian grocers', 'halal stores', 'any store again'), or changes what matters: cheapest overall → 'price'; less driving / closer / quicker → 'distance'; a mix → 'balanced'; best quality / freshest → 'quality'; one store / most convenient / fewest stops → 'one_stop'; authentic / from the proper specialty grocer → 'authentic'. Radius snaps to 1, 3, 5, 10, 25 or 50 km.",
       "uiCallable": true,
       "hidePermissionToggle": true,
       "inputSchema": {
@@ -215,8 +295,12 @@
             "enum": [
               "price",
               "distance",
-              "balanced"
-            ]
+              "balanced",
+              "quality",
+              "one_stop",
+              "authentic"
+            ],
+            "description": "price = cheapest overall; distance = least travel; balanced = price + travel; quality = freshest/best quality (pays a bit more); one_stop = fewest stops, most convenient; authentic = specialty grocers for specialty ingredients."
           },
           "store_types": {
             "type": "array",
@@ -315,6 +399,11 @@
             "type": "string",
             "maxLength": 120,
             "description": "A meal the user wants included, if named."
+          },
+          "near": {
+            "type": "string",
+            "maxLength": 120,
+            "description": "Ontario place to shop near, if the user names one."
           }
         },
         "additionalProperties": false
@@ -379,7 +468,7 @@
     {
       "name": "merket_navigate",
       "title": "Directions to the stores",
-      "description": "Get turn-by-turn directions from the user's location to the stores on their shopping trip in Google Maps or Apple Maps. Use when the user says take me there, drive me to the store, navigate, directions, how do I get there, or open it in Google/Apple Maps. To start navigation, open `open_this_url` from the result: it is the native maps app link when the device has the app (maps:// launches Apple Maps on a Mac) and otherwise a web link; if it fails to open, open `fallback_web_url` in the browser.",
+      "description": "Show directions from the user's location to the stores on their trip. Use when the user says take me there, drive me to the store, navigate, directions, how do I get there, or open it in Google/Apple Maps. Merket shows the route INSIDE the app (with a Back button) and offers one-tap buttons to open Google Maps or Apple Maps; on a Mac, app 'apple' opens the Maps app directly. Use action 'close' when the user says go back, back to the map, or close directions. Do not open URLs in the browser tab that is running Merket — if the user explicitly asks you to open the maps app, open `open_this_url` in a NEW tab or the native app.",
       "uiCallable": true,
       "hidePermissionToggle": true,
       "inputSchema": {
@@ -406,8 +495,80 @@
             "type": "string",
             "maxLength": 60,
             "description": "Only one store from the trip, if named."
+          },
+          "action": {
+            "type": "string",
+            "enum": [
+              "open",
+              "close"
+            ],
+            "description": "close = go back to the map."
           }
         },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "merket_set_location",
+      "title": "Shop in another area",
+      "description": "Change where Merket looks for grocery stores. Use when the user says where they live or want to shop (\"I live in Markham\", \"I'm in Richmond Hill\", \"find stores near Scarborough\", \"use 100 Queen St W\") — any city, town, neighbourhood or address in Ontario. Set use_gps true when they want their current location again.",
+      "uiCallable": true,
+      "hidePermissionToggle": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "place": {
+            "type": "string",
+            "maxLength": 160,
+            "description": "The Ontario place or address as the user said it."
+          },
+          "use_gps": {
+            "type": "boolean",
+            "description": "Go back to the device's current location."
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "merket_find_recipes",
+      "title": "Find recipes",
+      "description": "Search Merket's 800+ recipe library by dish, ingredient or cuisine without changing the shopping trip. Use when the user asks what they could make (\"what can I make with chicken and rice\", \"show me Jamaican recipes\", \"any vegetarian Indian dishes\") or isn't sure what to cook. Then call merket_plan_meal with the chosen name.",
+      "uiCallable": true,
+      "hidePermissionToggle": true,
+      "annotations": {
+        "readOnlyHint": true
+      },
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "maxLength": 120
+          },
+          "cuisine": {
+            "type": "string",
+            "maxLength": 40,
+            "description": "e.g. Chinese, Indian, Jamaican, Thai, Italian."
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 12
+          }
+        },
+        "additionalProperties": false
+      }
+    },
+    {
+      "name": "merket_go_home",
+      "title": "Back to home",
+      "description": "Go back to Merket's home screen to start a new search. Use when the user says go home, start over, never mind, I changed my mind, something else, or new search. The current meal stays saved.",
+      "uiCallable": true,
+      "hidePermissionToggle": true,
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
         "additionalProperties": false
       }
     }

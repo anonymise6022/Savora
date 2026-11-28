@@ -5,7 +5,7 @@ export const RECIPES: Recipe[] = [
     id: "tomato_soup",
     cuisine: "North American",
     name: "Creamy Tomato Soup",
-    aliases: ["tomato soup", "tomato", "cream of tomato", "tomato bisque", "soup"],
+    aliases: ["tomato soup", "cream of tomato", "tomato bisque", "creamy tomato soup"],
     description: "Silky, cozy and almost impossible to mess up. Canned tomatoes do the heavy lifting — one pot, one blender, done.",
     servings: 4,
     prepMinutes: 10,
@@ -36,7 +36,7 @@ export const RECIPES: Recipe[] = [
     id: "grilled_cheese",
     cuisine: "North American",
     name: "Golden Grilled Cheese",
-    aliases: ["grilled cheese", "cheese toastie", "toastie", "cheese sandwich"],
+    aliases: ["grilled cheese", "cheese toastie", "grilled cheese sandwich"],
     description: "Crispy outside, melty inside. The perfect partner for tomato soup — and it reuses the same bread and butter.",
     servings: 2,
     prepMinutes: 3,
@@ -60,7 +60,7 @@ export const RECIPES: Recipe[] = [
     id: "pasta_pomodoro",
     cuisine: "Italian",
     name: "Pasta Pomodoro",
-    aliases: ["pasta", "spaghetti", "tomato pasta", "pasta with tomato sauce", "pomodoro", "spaghetti pomodoro", "marinara"],
+    aliases: ["tomato pasta", "pasta with tomato sauce", "pomodoro", "spaghetti pomodoro", "pasta marinara", "spaghetti with tomato sauce"],
     description: "A bright, garlicky tomato sauce that's ready by the time the pasta is cooked.",
     servings: 4,
     prepMinutes: 5,
@@ -90,7 +90,7 @@ export const RECIPES: Recipe[] = [
     id: "fried_rice",
     cuisine: "Chinese",
     name: "Veggie Egg Fried Rice",
-    aliases: ["fried rice", "egg fried rice", "rice"],
+    aliases: ["fried rice", "egg fried rice", "veggie fried rice", "vegetable fried rice"],
     description: "The best way to use leftover rice and frozen veg. Fast, filling and very cheap per bowl.",
     servings: 3,
     prepMinutes: 5,
@@ -118,7 +118,7 @@ export const RECIPES: Recipe[] = [
     id: "chickpea_curry",
     cuisine: "Indian",
     name: "Coconut Chickpea Curry",
-    aliases: ["curry", "chickpea curry", "chana", "coconut curry", "vegan curry"],
+    aliases: ["chickpea curry", "coconut chickpea curry", "coconut curry", "vegan curry"],
     description: "Creamy, mildly spiced and packed with protein. Uses pantry cans you can keep on hand.",
     servings: 4,
     prepMinutes: 10,
@@ -149,7 +149,7 @@ export const RECIPES: Recipe[] = [
     id: "lentil_soup",
     cuisine: "Middle Eastern",
     name: "Red Lentil Soup",
-    aliases: ["lentil soup", "lentils", "dal", "daal", "lentil"],
+    aliases: ["lentil soup", "red lentil soup"],
     description: "Hearty, warming and one of the cheapest high-protein meals you can make.",
     servings: 4,
     prepMinutes: 10,
@@ -205,7 +205,7 @@ export const RECIPES: Recipe[] = [
     id: "quesadillas",
     cuisine: "Mexican",
     name: "Black Bean Quesadillas",
-    aliases: ["quesadilla", "quesadillas", "bean quesadilla", "tacos", "burrito", "mexican"],
+    aliases: ["quesadilla", "quesadillas", "bean quesadilla", "black bean quesadilla"],
     description: "Crispy tortillas stuffed with beans and melty cheese. Ready in 15 minutes.",
     servings: 3,
     prepMinutes: 5,
@@ -261,7 +261,7 @@ export const RECIPES: Recipe[] = [
     cuisine: "Chinese",
     name: "Easy Mapo Tofu",
     nativeName: "麻婆豆腐",
-    aliases: ["mapo tofu", "mapo", "ma po tofu", "麻婆豆腐", "spicy tofu", "sichuan tofu"],
+    aliases: ["mapo tofu", "ma po tofu", "麻婆豆腐", "sichuan tofu"],
     description: "Soft tofu in a spicy, savoury chili-bean sauce with a little pork. Big flavour from one jar you'll find at any Asian grocer.",
     servings: 3,
     prepMinutes: 10,
@@ -324,7 +324,7 @@ export const RECIPES: Recipe[] = [
     cuisine: "Indian",
     name: "Chana Masala",
     nativeName: "चना मसाला",
-    aliases: ["chana masala", "chole", "chickpea masala", "indian chickpeas", "chana", "छोले"],
+    aliases: ["chana masala", "chole", "chickpea masala", "indian chickpeas", "छोले"],
     description: "Punjabi-style chickpeas in a tangy onion-tomato masala. Pantry-friendly, vegan and very cheap when you buy spices at a South Asian grocer.",
     servings: 4,
     prepMinutes: 10,
@@ -358,7 +358,7 @@ export const RECIPES: Recipe[] = [
     cuisine: "Indian",
     name: "Dal Tadka",
     nativeName: "दाल तड़का",
-    aliases: ["dal tadka", "dal", "daal", "tadka dal", "yellow dal", "masoor dal", "दाल"],
+    aliases: ["dal tadka", "tadka dal", "daal tadka", "masoor dal", "दाल तड़का"],
     description: "Comforting spiced lentils finished with a sizzling ghee tempering. One of the cheapest, most filling meals there is.",
     servings: 4,
     prepMinutes: 5,
@@ -385,4 +385,19 @@ export const RECIPES: Recipe[] = [
   },
 ];
 
+for (const r of RECIPES) r.origin = "curated";
+
+/** Hand-written beginner recipes (used by the meal planner). */
+export const CURATED_RECIPES: Recipe[] = [...RECIPES];
+
+/** All recipes: curated + TheMealDB (loaded at runtime) + custom ones VoiceOS creates. */
 export const RECIPE_BY_ID: Record<string, Recipe> = Object.fromEntries(RECIPES.map((r) => [r.id, r]));
+
+export function registerRecipes(list: Recipe[]) {
+  for (const r of list) {
+    const i = RECIPES.findIndex((x) => x.id === r.id);
+    if (i >= 0) RECIPES[i] = r;
+    else RECIPES.push(r);
+    RECIPE_BY_ID[r.id] = r;
+  }
+}

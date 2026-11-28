@@ -14,12 +14,15 @@ import { PRICE_DATA } from "../core/data/prices";
 import { haversineKm } from "../core/engine/geo";
 import type { Store, StoreKind } from "../core/types";
 import { parseTypedRequest } from "../voiceos/textFallback";
+import { prepareCommand } from "../voiceos/prepare";
+import { PendingRecipe } from "./PendingRecipe";
 
 const TRY = [
   "Tomato soup, as cheap as possible",
   "Mapo tofu — where do I get doubanjiang?",
+  "Jamaican jerk chicken, I live in Markham",
   "Three days of dinners for $30",
-  "Chana masala from an Indian grocer",
+  "Pad Thai near Richmond Hill",
 ];
 
 const monthLabel = (ref: string) => {
@@ -47,7 +50,8 @@ function useNearby(center: { lat: number; lng: number }, version: number) {
 }
 
 export function VoiceLanding() {
-  const { state, run, lastVoice } = useApp();
+  const { state, run, lastVoice, patch, derived } = useApp();
+  const derivedRecipeName = derived.recipe?.name;
   const { linked, processing, lastCall } = useVoiceOS();
   const geo = useGeoStatus();
   const [typing, setTyping] = useState(false);
@@ -56,9 +60,9 @@ export function VoiceLanding() {
   const failed = lastVoice && !lastVoice.ok ? lastVoice : null;
   const area = state.location.source === "gps" ? "you" : state.location.label.replace(/ \(demo location\)/, "");
 
-  const tryIt = (text: string) => {
+  const tryIt = async (text: string) => {
     const cmd = parseTypedRequest(text, false);
-    if (cmd) run(cmd, "text-fallback");
+    if (cmd) run(await prepareCommand(cmd), "text-fallback");
   };
 
   return (
@@ -87,7 +91,7 @@ export function VoiceLanding() {
           </div>
 
           <h1 className="rise mt-4 text-[56px] font-bold leading-[1.02] tracking-[-0.03em] text-white md:text-[68px]" style={{ animationDelay: "60ms" }}>
-            {processing ? `${TOOL_LABELS[processing.tool]}…` : "What are you cooking tonight?"}
+            {processing ? `${TOOL_LABELS[processing.tool]}…` : state.pendingRecipe ? `Making ${state.pendingRecipe.name}…` : "What are you cooking tonight?"}
           </h1>
 
           <p className="rise mt-5 max-w-[560px] text-[17px] leading-[1.6] text-white/70" style={{ animationDelay: "120ms" }}>
@@ -101,6 +105,8 @@ export function VoiceLanding() {
               </>
             )}
           </p>
+
+          {state.pendingRecipe && <PendingRecipe variant="hero" />}
 
           {/* Talk card */}
           <div className="rise mt-8 flex max-w-[560px] items-center gap-4 rounded-3xl glass p-4" style={{ animationDelay: "180ms" }}>
@@ -136,6 +142,16 @@ export function VoiceLanding() {
             </div>
           )}
           {failed && <p className="mt-3 max-w-[560px] text-[13.5px] text-tomato">{failed.say}</p>}
+
+          {/* Pick up where you left off */}
+          {state.items.length > 0 && derivedRecipeName && (
+            <button
+              onClick={() => patch({ phase: "dashboard" })}
+              className="rise mt-5 inline-flex items-center gap-2 rounded-full bg-mint/15 px-4 py-2 text-[13px] font-medium text-mint ring-1 ring-mint/30 hover:bg-mint/25"
+            >
+              Continue with {derivedRecipeName} →
+            </button>
+          )}
 
           {/* Examples */}
           <div className="rise mt-7 max-w-[600px]" style={{ animationDelay: "240ms" }}>
@@ -186,7 +202,7 @@ export function VoiceLanding() {
         </p>
         <div className="w-80">
           {typing ? (
-            <TextFallback autoFocus />
+            <TextFallback autoFocus placeholder="Search a dish, store or place…" />
           ) : (
             <button onClick={() => setTyping(true)} className="ml-auto block text-right text-[11.5px] text-white/45 hover:text-white/75">
               Can't talk right now? Type instead

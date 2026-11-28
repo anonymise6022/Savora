@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import * as maplibregl from "maplibre-gl";
+import maplibregl from "./maplibre";
 import type { GeoJSONSource, Map as MLMap } from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
 import clsx from "clsx";
@@ -104,8 +104,22 @@ export function colorizeMap(map: MLMap) {
   }
 }
 
+/**
+ * In a tilted view, distant tiles normally load at low zoom — which has no
+ * building data, so the horizon goes flat. Keep detail high toward the horizon.
+ */
+export function keepBuildingsToHorizon(map: MLMap) {
+  try {
+    map.setSourceTileLodParams(1.6, 9, "openmaptiles");
+  } catch {
+    /* older MapLibre: default LOD */
+  }
+}
+
 /** Extruded 3D buildings from the OpenMapTiles `building` layer. */
 export function add3dBuildings(map: MLMap, visible: boolean) {
+  map.setLight({ anchor: "viewport", color: "#fff6ea", intensity: 0.55, position: [1.4, 215, 35] });
+  if (map.getLayer("building")) map.setLayoutProperty("building", "visibility", visible ? "none" : "visible");
   if (map.getLayer("merket-3d-buildings")) return;
   const firstLabel = map.getStyle().layers?.find((l) => l.type === "symbol")?.id;
   map.addLayer(
@@ -114,13 +128,16 @@ export function add3dBuildings(map: MLMap, visible: boolean) {
       source: "openmaptiles",
       "source-layer": "building",
       type: "fill-extrusion",
-      minzoom: 12.5,
+      minzoom: 13,
       layout: { visibility: visible ? "visible" : "none" },
       paint: {
-        "fill-extrusion-color": ["interpolate", ["linear"], ["coalesce", ["get", "render_height"], 8], 0, "#dcc6a8", 25, "#c9a57c", 80, "#b98a5c", 180, "#a66d3c", 300, "#8f5428"],
-        "fill-extrusion-height": ["interpolate", ["linear"], ["zoom"], 12.5, 0, 14, ["coalesce", ["get", "render_height"], 8]],
+        "fill-extrusion-color": ["interpolate", ["linear"], ["coalesce", ["get", "render_height"], 8], 0, "#e3cfb2", 20, "#d2b087", 60, "#c0915f", 150, "#a8703f", 300, "#8c5527"],
+        // Full height as soon as building data loads (no fade-in ramp).
+        "fill-extrusion-height": ["coalesce", ["get", "render_height"], 8],
         "fill-extrusion-base": ["coalesce", ["get", "render_min_height"], 0],
-        "fill-extrusion-opacity": 0.9,
+        // Fully opaque: anything below 1 makes buildings look see-through.
+        "fill-extrusion-opacity": 1,
+        "fill-extrusion-vertical-gradient": true,
       },
     },
     firstLabel,
@@ -218,7 +235,8 @@ export function GroceryMap() {
       zoom: 14,
       pitch: 55,
       bearing: -18,
-      maxPitch: 75,
+      maxPitch: 68,
+      minZoom: 13, // starts in 3D; building data exists from z13
       attributionControl: { compact: true },
     });
     mapRef.current = map;
@@ -226,6 +244,7 @@ export function GroceryMap() {
     map.on("load", () => {
       colorizeMap(map);
       add3dBuildings(map, true);
+      keepBuildingsToHorizon(map);
       map.addSource("radius", { type: "geojson", data: circlePolygon(state.location, state.radiusKm) });
       map.addLayer({ id: "radius-fill", type: "fill", source: "radius", paint: { "fill-color": "#0f6b66", "fill-opacity": 0.06 } });
       map.addLayer({ id: "radius-line", type: "line", source: "radius", paint: { "line-color": "#0f5f5a", "line-opacity": 0.75, "line-width": 1.6, "line-dasharray": [2, 3] } });
@@ -382,6 +401,9 @@ export function GroceryMap() {
     setMode3d(three);
     if (!map) return;
     map.setLayoutProperty("merket-3d-buildings", "visibility", three ? "visible" : "none");
+    if (map.getLayer("building")) map.setLayoutProperty("building", "visibility", three ? "none" : "visible");
+    // 3D: stay at zooms that have building data so everything in view is extruded.
+    map.setMinZoom(three ? 13 : 0);
     map.easeTo({ pitch: three ? 58 : 0, bearing: three ? -20 : 0, duration: 900 });
   };
 

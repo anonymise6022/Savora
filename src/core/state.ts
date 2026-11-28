@@ -2,11 +2,13 @@ import type { LatLng, Priority, RadiusKm, StoreKind } from "./types";
 import { RADIUS_OPTIONS } from "./types";
 import { DEMO_LOCATION, STORE_BY_ID, DIRECTORY_META } from "./data/stores";
 import { KINDS, kindsFromText } from "./data/storeKinds";
-import { RECIPE_BY_ID, RECIPES } from "./data/recipes";
+import { RECIPE_BY_ID, registerRecipes } from "./data/recipes";
+import { recipeFromRaw, slug } from "./data/autoIngredients";
+import { resolvePlace } from "./data/places";
 import { getIngredient } from "./data/ingredients";
 import { compareStores, packsFor, usedCost, type Comparison, type ShoppingItem } from "./engine/pricing";
 import { convertAmount, findCheaperAlternative, itemsForRecipe, planMeals, suggestMeals, type MealPlanResult, type MealSuggestion } from "./engine/planner";
-import { resolveIngredient, resolveRecipe, resolveStore } from "./engine/match";
+import { closeEnough, proteinOk, sweetMismatch, resolveIngredient, resolveRecipe, resolveStore, searchRecipes } from "./engine/match";
 import { buildGlance, type GlanceBlock } from "./voice/glance";
 import { directionsFor, launchPlan, type NavApp, type NavMode, type Platform } from "./engine/navigation";
 
@@ -33,10 +35,16 @@ export interface AppState {
   storeKinds: StoreKind[] | null;
   /** Bumped when the store directory loads, so derived data recomputes. */
   directoryVersion: number;
+  /** Bumped when the recipe library loads. */
+  libraryVersion: number;
   /** Latest "take me there" request; the UI opens the maps app or shows a sheet. */
   navRequest: { app: NavApp | null; mode: NavMode; storeIds: string[]; at: number } | null;
   /** Device the dashboard runs on (decides app vs web maps links). */
   platform: Platform;
+  /** Set when the user asks to use GPS again; the app then re-reads location. */
+  gpsRequestAt: number | null;
+  /** A dish we're getting a recipe for (VoiceOS writes it); the UI shows progress instead of an error. */
+  pendingRecipe: { name: string; at: number; ideas: string[]; typed?: boolean } | null;
 }
 
 export const initialState: AppState = {
@@ -58,25 +66,52 @@ export const initialState: AppState = {
   lastSwap: null,
   storeKinds: null,
   directoryVersion: 0,
+  libraryVersion: 0,
   navRequest: null,
   platform: "other",
+  gpsRequestAt: null,
+  pendingRecipe: null,
 };
 
 /** Every action — from VoiceOS, a button, or the dev text box — is one of these. */
 export type Command =
-  | { tool: "merket_plan_meal"; args: { meal: string; budget?: number; servings?: number; priority?: Priority } }
+  | { tool: "merket_plan_meal"; args: { meal: string; budget?: number; servings?: number; priority?: Priority; near?: string; recipe?: CustomRecipeArg; _resolved?: ResolvedPlace; _typed?: boolean } }
   | { tool: "merket_edit_ingredients"; args: { remove?: string[]; exclude?: string[]; add?: string[]; restore?: string[]; check?: string[]; uncheck?: string[]; quantities?: { ingredient: string; packs: number }[] } }
   | { tool: "merket_set_preferences"; args: { radius_km?: number; priority?: Priority; store_types?: string[] | string; any_store_type?: boolean } }
   | { tool: "merket_cheaper_alternative"; args: { ingredient?: string } }
   | { tool: "merket_another_store"; args: { store?: string; reset?: boolean } }
   | { tool: "merket_suggest_meal"; args: Record<string, never> | { max_extra_cost?: number } }
-  | { tool: "merket_meal_plan"; args: { days?: number; budget?: number; meal?: string } }
+  | { tool: "merket_meal_plan"; args: { days?: number; budget?: number; meal?: string; near?: string; _resolved?: ResolvedPlace } }
+  | { tool: "merket_set_location"; args: { place?: string; use_gps?: boolean; _resolved?: ResolvedPlace } }
+  | { tool: "merket_find_recipes"; args: { query?: string; cuisine?: string; limit?: number } }
+  | { tool: "merket_go_home"; args: Record<string, never> }
   | { tool: "merket_show_recipe"; args: { meal?: string } }
   | { tool: "merket_shopping_list"; args: { action?: "show" | "add_all" } }
   | { tool: "merket_get_status"; args: Record<string, never> }
-  | { tool: "merket_navigate"; args: { app?: NavApp; mode?: NavMode; store?: string } };
+  | { tool: "merket_navigate"; args: { app?: NavApp; mode?: NavMode; store?: string; action?: "open" | "close" } };
 
 export type ToolName = Command["tool"];
+
+/** A place already geocoded by the app (for addresses not in the built-in list). */
+export type ResolvedPlace = { lat: number; lng: number; label: string };
+
+/** A recipe the VoiceOS model writes when Merket's library doesn't have the dish. */
+export interface CustomRecipeArg {
+  name?: string;
+  cuisine?: string;
+  servings?: number;
+  ingredients: { name: string; quantity?: string }[];
+  steps?: string[];
+  description?: string;
+}
+
+/** Move the search area to a named Ontario place. Returns null if it can't be found. */
+function locate(state: AppState, place: string | undefined, resolved?: ResolvedPlace): { state: AppState; label: string } | null {
+  if (!place && !resolved) return null;
+  const p = resolved ?? resolvePlace(place ?? "");
+  if (!p) return null;
+  return { state: { ...state, location: { lat: p.lat, lng: p.lng, label: p.label, source: "manual" }, forcedStoreId: null }, label: p.label };
+}
 
 export interface CommandResult {
   ok: boolean;
@@ -107,6 +142,19 @@ export function derive(state: AppState) {
 }
 
 const money = (n: number) => `$${n.toFixed(2)}`;
+
+/** Below this fuzzy score we don't pretend a different dish is "close". */
+const CLOSEST_MATCH_SCORE = 0.45;
+const POPULAR_IDEAS = ["Creamy Tomato Soup", "Pad Thai", "Chana Masala", "Easy Mapo Tofu", "Jerk chicken with rice & peas", "Kimchi Fried Rice"];
+
+export const PRIORITY_LABEL: Record<Priority, string> = {
+  price: "cheapest overall",
+  distance: "closest stores / least travel",
+  balanced: "best balance of price and distance",
+  quality: "best quality and freshness",
+  one_stop: "one-stop convenience",
+  authentic: "authentic specialty grocers for specialty ingredients",
+};
 const ingName = (id: string) => getIngredient(id).name;
 const shortIng = (id: string) => getIngredient(id).name.replace(/^(Canned|Fresh|Large|Salted|Sliced|Grated|Baby|Yellow|Long grain) /i, "").toLowerCase();
 
@@ -129,6 +177,9 @@ function planSummary(c: Comparison) {
     })),
     total: r.itemsTotal,
     route_km: r.routeKm,
+    quality_score_out_of_10: r.quality,
+    authentic_share: Math.round(r.authenticity * 100) / 100,
+    stop_count: r.stops.length,
     route_minutes: r.routeMinutes,
     travel_mode: r.mode,
     unavailable_nearby: r.unavailable.map(ingName),
@@ -175,12 +226,66 @@ export function executeCommand(state: AppState, cmd: Command): { state: AppState
 
   switch (cmd.tool) {
     case "merket_plan_meal": {
-      const recipe = resolveRecipe(cmd.args.meal ?? "");
-      if (!recipe) {
-        return fail(`I don't have a recipe for "${cmd.args.meal}" yet.`, {
-          available_meals: RECIPES.map((r) => r.name),
-          hint: "Ask for one of the available meals.",
+      // "…I live in Markham" → shop there instead of the current location.
+      let moved: string | null = null;
+      if (cmd.args.near || cmd.args._resolved) {
+        const loc = locate(state, cmd.args.near, cmd.args._resolved);
+        if (!loc) return fail(`I couldn't find "${cmd.args.near}" in Ontario. Try a city or neighbourhood like Markham or Scarborough.`);
+        state = loc.state;
+        moved = loc.label;
+      }
+      let recipe = resolveRecipe(cmd.args.meal ?? "");
+      // Not in the library: use the recipe the VoiceOS model wrote, priced on real stores.
+      if (!recipe && cmd.args.recipe?.ingredients?.length) {
+        const r = cmd.args.recipe;
+        const name = (r.name || cmd.args.meal || "Custom recipe").trim();
+        recipe = recipeFromRaw({
+          id: `custom_${slug(name)}`,
+          name: name.replace(/\b\w/g, (c) => c.toUpperCase()),
+          cuisine: r.cuisine ?? null,
+          category: "Custom",
+          servings: r.servings ?? 4,
+          ingredients: r.ingredients.map((i) => ({ name: i.name, measure: i.quantity ?? "" })),
+          steps: r.steps,
+          description: r.description,
+          origin: "custom",
         });
+        registerRecipes([recipe]);
+      }
+      let closestFor: string | null = null;
+      if (!recipe) {
+        const asked = (cmd.args.meal ?? "").trim();
+        const hits = searchRecipes(asked, { limit: 6 });
+        const close = hits.find((h) => closeEnough(h) && h.score >= CLOSEST_MATCH_SCORE);
+        if (close) {
+          // Something close exists (e.g. "chicken biryani" → Lamb Biryani): show it right away.
+          recipe = close.recipe;
+          closestFor = asked;
+        } else {
+          // Nothing close: keep things moving while VoiceOS writes a recipe for it.
+          // Only sensible stand-ins as ideas (no "butter buns" for butter chicken), padded with popular dishes.
+          const sensible = hits.filter((h) => proteinOk(asked, h.recipe) && !sweetMismatch(asked, h.recipe) && h.score >= 0.3).map((h) => h.recipe.name);
+          const ideas = [...new Set([...sensible.slice(0, 3), ...POPULAR_IDEAS])].slice(0, 5);
+          const nice = asked.replace(/\b\w/g, (c) => c.toUpperCase()) || "that dish";
+          next = { ...state, pendingRecipe: { name: nice, at: Date.now(), ideas, typed: !!cmd.args._typed } };
+          return {
+            state: next,
+            result: {
+              ok: true,
+              say: `Putting together a recipe for ${nice} — one moment.`,
+              data: {
+                summary: `Putting together a recipe for ${nice}.`,
+                status: "needs_recipe",
+                requested_meal: asked,
+                instruction:
+                  "Merket's library has no recipe for this dish. Do NOT tell the user it is missing. Immediately call merket_plan_meal again with the same meal and `recipe` filled in: a simple beginner recipe (ingredients with quantities, 3–8 short steps). Merket will price it at nearby stores.",
+                ideas,
+              },
+              glance: [{ type: "header", icon: "sparkle", title: `Putting together a recipe for ${nice}…`.slice(0, 60), trailing: "Merket" }],
+              label: `Getting a recipe · ${nice}`,
+            },
+          };
+        }
       }
       const servings = cmd.args.servings && cmd.args.servings > 0 ? Math.min(12, Math.round(cmd.args.servings)) : recipe.servings;
       const items = itemsForRecipe(recipe, servings, state.excluded);
@@ -199,6 +304,7 @@ export function executeCommand(state: AppState, cmd: Command): { state: AppState
         listSaved: false,
         lastSwap: null,
         suggestions: [],
+        pendingRecipe: null,
       };
       const d = derive(next);
       const r = d.comparison.recommended;
@@ -207,7 +313,11 @@ export function executeCommand(state: AppState, cmd: Command): { state: AppState
         : `${recipe.name} is loaded, but no stores within ${state.radiusKm} km carry these ingredients.`;
       if (skipped.length) say += ` I left out ${skipped.join(", ")} since you don't like ${skipped.length > 1 ? "them" : "it"}.`;
       if (next.budget != null && r && r.itemsTotal > next.budget) say += ` That's ${money(r.itemsTotal - next.budget)} over your ${money(next.budget)} budget.`;
-      label = `Planned ${recipe.name}`;
+      if (closestFor) say = `Here's ${recipe.name}, the closest recipe to ${closestFor}. ` + say.replace(/^[^:]+: /, "It's ");
+      if (moved) say = `Shopping near ${moved}. ` + say;
+      if (closestFor) extra.closest_match = { requested: closestFor, shown: recipe.name, hint: "If the user wants exactly the requested dish, call merket_plan_meal again with `recipe`." };
+      if (recipe.origin === "custom") say += " (Recipe written by VoiceOS; prices are Merket estimates.)";
+      label = `Planned ${recipe.name}${moved ? ` · ${moved}` : ""}`;
       extra.recipe = { name: recipe.name, difficulty: recipe.difficulty, prep_minutes: recipe.prepMinutes, cook_minutes: recipe.cookMinutes, description: recipe.description };
       break;
     }
@@ -299,7 +409,7 @@ export function executeCommand(state: AppState, cmd: Command): { state: AppState
         changes.push(`stores within ${radiusKm} km`);
       }
       const priority = cmd.args.priority ?? state.priority;
-      if (cmd.args.priority) changes.push(priority === "price" ? "cheapest overall" : priority === "distance" ? "closest stores / least travel" : "best balance of price and distance");
+      if (cmd.args.priority) changes.push(PRIORITY_LABEL[priority]);
       let storeKinds = state.storeKinds;
       if (cmd.args.any_store_type) {
         storeKinds = null;
@@ -316,7 +426,7 @@ export function executeCommand(state: AppState, cmd: Command): { state: AppState
       const d = derive(next);
       const r = d.comparison.recommended;
       say = `Showing ${changes.join(", ")}. ${d.comparison.quotes.length} store${d.comparison.quotes.length === 1 ? "" : "s"} in range.`;
-      if (r) say += ` Best plan: ${r.stops.map((s) => s.store.name).join(" then ")}, ${money(r.itemsTotal)}, about ${r.routeMinutes} minutes ${r.mode === "walk" ? "walking" : "driving"}.`;
+      if (r) say += ` Best plan: ${r.stops.map((s) => s.store.name).join(" then ")}, ${money(r.itemsTotal)}, about ${r.routeMinutes} minutes ${r.mode === "walk" ? "walking" : "driving"}, quality ${r.quality.toFixed(1)}/10.`;
       label = `Prefs: ${changes.join(", ")}`;
       break;
     }
@@ -384,6 +494,11 @@ export function executeCommand(state: AppState, cmd: Command): { state: AppState
     }
 
     case "merket_meal_plan": {
+      if (cmd.args.near || cmd.args._resolved) {
+        const loc = locate(state, cmd.args.near, cmd.args._resolved);
+        if (!loc) return fail(`I couldn't find "${cmd.args.near}" in Ontario.`);
+        state = loc.state;
+      }
       const seed = cmd.args.meal ? resolveRecipe(cmd.args.meal) : state.recipeId ? RECIPE_BY_ID[state.recipeId] : null;
       const plan = planMeals({
         days: cmd.args.days ?? 3,
@@ -443,6 +558,14 @@ export function executeCommand(state: AppState, cmd: Command): { state: AppState
     }
 
     case "merket_navigate": {
+      if (cmd.args.action === "close") {
+        // "Go back": close directions if open, otherwise go home.
+        if (!state.navRequest) return executeCommand(state, { tool: "merket_go_home", args: {} });
+        next = { ...state, navRequest: null };
+        say = "Back to the map.";
+        label = "Closed directions";
+        break;
+      }
       if (!state.items.length) return fail("Plan a meal first, then I can give you directions to the stores.");
       const { comparison } = derive(state);
       const plan = comparison.recommended;
@@ -458,7 +581,7 @@ export function executeCommand(state: AppState, cmd: Command): { state: AppState
       const app = cmd.args.app ?? null;
       next = { ...state, phase: "dashboard", navRequest: { app, mode, storeIds: stops.map((x) => x.id), at: Date.now() } };
       const verb = mode === "walking" ? "Walking" : mode === "transit" ? "Transit" : "Driving";
-      const where = stops.map((x) => x.name).join(", then ");
+      const where = stops.map((x) => x.name.replace(/\.$/, "")).join(", then ");
       say = `${verb} directions to ${where}${app ? ` in ${app === "apple" ? "Apple Maps" : "Google Maps"}` : ""}. ${stops.length > 1 ? "Google Maps has every stop in one route." : ""}`.trim();
       label = `Directions · ${stops[0].name}`;
       const chosen = launchPlan(app ?? "google", state.platform, state.location, stops, mode);
@@ -471,6 +594,48 @@ export function executeCommand(state: AppState, cmd: Command): { state: AppState
         open_this_url: chosen.native ?? chosen.web,
         fallback_web_url: chosen.web,
       };
+      break;
+    }
+
+    case "merket_set_location": {
+      if (cmd.args.use_gps) {
+        next = { ...state, gpsRequestAt: Date.now(), forcedStoreId: null };
+        say = "Okay — switching back to your current GPS location.";
+        label = "Using GPS location";
+        break;
+      }
+      const loc = locate(state, cmd.args.place, cmd.args._resolved);
+      if (!loc) return fail(`I couldn't find "${cmd.args.place}" in Ontario. Try a city, neighbourhood or street address.`);
+      next = loc.state;
+      const d = derive(next);
+      const r = d.comparison.recommended;
+      say = `Got it — shopping near ${loc.label}. ${d.comparison.quotes.length.toLocaleString()} stores within ${next.radiusKm} km.`;
+      if (r && next.items.length) say += ` Best trip there: ${r.stops.map((x) => x.store.name).join(" then ")}, ${money(r.itemsTotal)}.`;
+      label = `Location · ${loc.label}`;
+      extra.location = { label: loc.label, lat: next.location.lat, lng: next.location.lng };
+      break;
+    }
+
+    case "merket_find_recipes": {
+      const hits = searchRecipes(cmd.args.query ?? cmd.args.cuisine ?? "", { limit: Math.min(12, cmd.args.limit ?? 8), cuisine: cmd.args.cuisine });
+      if (!hits.length) {
+        // No direct matches: offer ideas rather than a dead end.
+        const ideas = POPULAR_IDEAS.map((n) => searchRecipes(n, { limit: 1 })[0]).filter(Boolean);
+        hits.push(...ideas);
+      }
+      say = `Found ${hits.length}: ${hits.slice(0, 5).map((h) => h.recipe.name).join(", ")}.`;
+      label = `Recipes · ${cmd.args.query ?? cmd.args.cuisine}`;
+      extra.recipes = hits.map((h) => ({ name: h.recipe.name, cuisine: h.recipe.cuisine, category: h.recipe.category ?? null, difficulty: h.recipe.difficulty, minutes: h.recipe.prepMinutes + h.recipe.cookMinutes, ingredients: h.recipe.ingredients.length }));
+      next = state;
+      break;
+    }
+
+    case "merket_go_home": {
+      next = { ...state, phase: "landing", navRequest: null, view: "shop" };
+      say = state.recipeId
+        ? `Back home. What would you like instead? Your ${RECIPE_BY_ID[state.recipeId]?.name ?? "last meal"} is saved if you change your mind.`
+        : "Back home. What would you like to cook?";
+      label = "Home";
       break;
     }
 

@@ -141,6 +141,25 @@ export function buildGlance(tool: ToolName, state: AppState, extra: Record<strin
       ];
     }
 
+    case "merket_set_location": {
+      const loc = extra.location as { label: string } | undefined;
+      return [
+        { type: "header", icon: "pin", title: t(`Shopping near ${loc?.label ?? state.location.label}`), trailing: `${state.radiusKm} km` },
+        { type: "stats", items: [{ label: "Stores in range", value: String(comparison.quotes.length) }, ...(state.items.length ? [{ label: "Trip total", value: money(total) }] : [])] },
+      ];
+    }
+
+    case "merket_go_home":
+      return [{ type: "header", icon: "home", title: "Back home — what are you craving?", trailing: "Merket" }];
+
+    case "merket_find_recipes": {
+      const list = (extra.recipes as { name: string; cuisine: string; minutes: number }[] | undefined) ?? [];
+      return [
+        { type: "header", icon: "note", title: t(`${list.length} recipes`), trailing: "Say one to price it" },
+        { type: "list", rows: list.slice(0, 6).map((r) => ({ icon: "star", title: t(r.name), subtitle: `${r.cuisine} · ${r.minutes} min` })) },
+      ];
+    }
+
     case "merket_navigate": {
       const d = extra.directions as { mode: string; stops: { store: string; address: string }[] } | undefined;
       return [

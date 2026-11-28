@@ -10,6 +10,8 @@
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { useApp } from "../state/AppStore";
 import type { Command, ToolName } from "../core/state";
+import { prepareCommand } from "./prepare";
+import { sessionQuery } from "./pairing";
 
 const TOOLS: ToolName[] = [
   "merket_plan_meal",
@@ -23,6 +25,9 @@ const TOOLS: ToolName[] = [
   "merket_shopping_list",
   "merket_get_status",
   "merket_navigate",
+  "merket_set_location",
+  "merket_find_recipes",
+  "merket_go_home",
 ];
 
 export type BridgeStatus = "connecting" | "offline" | "ready";
@@ -49,9 +54,20 @@ export function VoiceOSProvider({ children }: { children: ReactNode }) {
   const [lastCall, setLastCall] = useState<VoiceCtx["lastCall"]>(null);
 
   useEffect(() => {
-    const es = new EventSource("/api/voiceos/events");
+    let es: EventSource | null = null;
+    let retry: ReturnType<typeof setTimeout> | null = null;
+    let disposed = false;
+    // (Re)connect to the bridge. Called again if the stream drops, the tab comes
+    // back from the back/forward cache, or the tab becomes visible with a dead stream.
+    const connect = () => {
+    if (disposed) return;
+    es?.close();
+    es = new EventSource(`/api/voiceos/events?${sessionQuery()}`);
     es.onopen = () => setBridge("ready");
-    es.onerror = () => setBridge("offline");
+    es.onerror = () => {
+      setBridge("offline");
+      if (es?.readyState === EventSource.CLOSED && !retry) retry = setTimeout(() => ((retry = null), connect()), 2000);
+    };
     es.addEventListener("status", (e) => {
       const s = JSON.parse((e as MessageEvent).data);
       setLinked(!!s.integrationLinked);
@@ -68,7 +84,8 @@ export function VoiceOSProvider({ children }: { children: ReactNode }) {
         // Small beat so the "processing" state is visible before the UI updates.
         await new Promise((r) => setTimeout(r, 350));
         try {
-          const result = runRef.current({ tool, args } as Command, "voiceos");
+          const prepared = await prepareCommand({ tool, args } as Command);
+          const result = runRef.current(prepared, "voiceos");
           payload = result.ok
             ? { ok: true, say: result.say, data: result.data, glance: result.glance }
             : { ok: false, error: result.say, data: result.data };
@@ -85,18 +102,33 @@ export function VoiceOSProvider({ children }: { children: ReactNode }) {
       }).catch(() => {});
     });
 
+    };
+    connect();
+    const onShow = (e: PageTransitionEvent) => {
+      if (e.persisted) connect(); // restored from back/forward cache: stream was closed
+    };
+    const onVisible = () => {
+      if (document.visibilityState === "visible" && (!es || es.readyState === EventSource.CLOSED)) connect();
+    };
+    window.addEventListener("pageshow", onShow);
+    document.addEventListener("visibilitychange", onVisible);
+
     // Heartbeats only broadcast on link; poll to notice when VoiceOS stops the server.
     const poll = setInterval(async () => {
       try {
-        const s = await (await fetch("/api/voiceos/status")).json();
+        const s = await (await fetch(`/api/voiceos/status?${sessionQuery()}`)).json();
         setLinked(!!s.integrationLinked);
       } catch {
         /* dev server restarting */
       }
     }, 5000);
     return () => {
-      es.close();
+      disposed = true;
+      if (retry) clearTimeout(retry);
+      es?.close();
       clearInterval(poll);
+      window.removeEventListener("pageshow", onShow);
+      document.removeEventListener("visibilitychange", onVisible);
     };
   }, []);
 
@@ -117,4 +149,7 @@ export const TOOL_LABELS: Record<ToolName, string> = {
   merket_shopping_list: "Shopping list",
   merket_get_status: "Checking your plan",
   merket_navigate: "Getting directions",
+  merket_set_location: "Moving to your area",
+  merket_find_recipes: "Searching recipes",
+  merket_go_home: "Going home",
 };

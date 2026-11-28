@@ -1,5 +1,5 @@
 import clsx from "clsx";
-import { CalendarDays, ChefHat, ShoppingBasket } from "lucide-react";
+import { ArrowLeft, CalendarDays, ChefHat, ShoppingBasket } from "lucide-react";
 import { useApp } from "../state/AppStore";
 import type { View } from "../core/state";
 import { GroceryMap } from "./GroceryMap";
@@ -15,6 +15,8 @@ import { UserPreferences } from "./UserPreferences";
 import { VoiceDock } from "./VoiceDock";
 import { VoiceStatusChip } from "./VoiceStatus";
 import { NavigateSheet } from "./NavigateSheet";
+import { clearSession } from "../state/session";
+import { PendingRecipe } from "./PendingRecipe";
 
 const TABS: { id: View; label: string; icon: typeof ShoppingBasket }[] = [
   { id: "shop", label: "Shop", icon: ShoppingBasket },
@@ -23,7 +25,7 @@ const TABS: { id: View; label: string; icon: typeof ShoppingBasket }[] = [
 ];
 
 export function GroceryDashboard() {
-  const { state, setView } = useApp();
+  const { state, setView, run } = useApp();
 
   return (
     <div className="fade-in relative h-full w-full overflow-hidden bg-ink">
@@ -35,9 +37,18 @@ export function GroceryDashboard() {
       {/* Sidebar */}
       <aside className="rise absolute bottom-4 left-4 top-4 z-[500] flex w-[clamp(400px,31vw,500px)] flex-col overflow-hidden rounded-[28px] glass">
         <div className="flex items-center justify-between px-5 pb-3 pt-4">
-          <button onClick={() => window.location.reload()} title="Start over">
-            <Logo small />
-          </button>
+          <div className="flex items-center gap-2">
+            <button
+              onClick={() => run({ tool: "merket_go_home", args: {} }, "ui")}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-white/10 px-2.5 py-1.5 text-[12.5px] font-semibold text-white ring-1 ring-white/15 transition hover:bg-white/20"
+              title="Back to the homepage to search for something else"
+            >
+              <ArrowLeft className="h-4 w-4" /> Home
+            </button>
+            <button onClick={() => { clearSession(); window.location.reload(); }} title="Start over (clears everything)">
+              <Logo small />
+            </button>
+          </div>
           <VoiceStatusChip />
         </div>
         <nav className="mx-4 mb-2 grid grid-cols-3 gap-1 rounded-2xl bg-white/[0.04] p-1">
@@ -56,6 +67,7 @@ export function GroceryDashboard() {
           ))}
         </nav>
         <div key={state.view} className="scroll-thin flex-1 space-y-3 overflow-y-auto px-4 pb-28 pt-1">
+          <PendingRecipe />
           {state.view === "shop" && (
             <>
               <MealOverview />

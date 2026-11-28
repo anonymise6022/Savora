@@ -15,7 +15,11 @@
     "data:stores:overture": "python3 scripts/fetch-overture-stores.py",
     "data:stores": "node scripts/build-stores.mjs",
     "data:prices": "node scripts/build-statcan-prices.mjs",
-    "test:directory": "tsx scripts/directory-check.ts"
+    "test:directory": "tsx scripts/directory-check.ts",
+    "data:recipes:fetch": "node scripts/fetch-mealdb.mjs",
+    "data:recipes": "tsx scripts/build-recipes.ts",
+    "test:recipes": "tsx scripts/recipes-location-check.ts",
+    "start": "tsx server/index.ts"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.2",
@@ -23,7 +27,8 @@
     "lucide-react": "^1.83.0",
     "maplibre-gl": "^6.20.0",
     "react": "^19.3.1",
-    "react-dom": "^19.3.1"
+    "react-dom": "^19.3.1",
+    "tsx": "^4.23.15"
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.3.5",
@@ -32,8 +37,10 @@
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.0",
     "tailwindcss": "^4.3.5",
-    "tsx": "^4.23.15",
     "typescript": "^7.0.2",
     "vite": "^8.4.0"
+  },
+  "engines": {
+    "node": ">=20"
   }
 }

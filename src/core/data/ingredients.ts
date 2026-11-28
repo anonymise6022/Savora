@@ -81,6 +81,17 @@ export const INGREDIENTS: Ingredient[] = [
 
 export const INGREDIENT_BY_ID: Record<string, Ingredient> = Object.fromEntries(INGREDIENTS.map((i) => [i.id, i]));
 
+/** Hand-curated catalog (before auto-created ingredients are added). */
+export const CURATED_INGREDIENT_IDS = new Set(INGREDIENTS.map((i) => i.id));
+
+export function registerIngredients(list: Ingredient[]) {
+  for (const ing of list) {
+    if (INGREDIENT_BY_ID[ing.id]) continue;
+    INGREDIENTS.push(ing);
+    INGREDIENT_BY_ID[ing.id] = ing;
+  }
+}
+
 export function getIngredient(id: string): Ingredient {
   const ing = INGREDIENT_BY_ID[id];
   if (!ing) throw new Error(`Unknown ingredient ${id}`);

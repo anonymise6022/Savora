@@ -1,0 +1,16 @@
+# Render Blueprint — one free web service.
+# Deploy: https://render.com/deploy?repo=https://github.com/anonymise6022/merket/tree/render-deploy
+services:
+  - type: web
+    name: merket
+    runtime: node
+    plan: free
+    region: ohio
+    branch: render-deploy
+    buildCommand: npm ci --include=dev && npm run build
+    startCommand: npm start
+    healthCheckPath: /healthz
+    autoDeploy: true
+    envVars:
+      - key: NODE_VERSION
+        value: "22"

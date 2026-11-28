@@ -3,6 +3,7 @@ import { INGREDIENT_BY_ID } from "../data/ingredients";
 import { STORES } from "../data/stores";
 import { SIMULATED_PRICES } from "../data/prices";
 import { haversineKm, ROAD_FACTOR, travelEstimate } from "./geo";
+import { KINDS } from "../data/storeKinds";
 
 export interface ShoppingItem {
   ingredientId: string;
@@ -19,7 +20,8 @@ export interface ShoppingItem {
 export function packsFor(item: Pick<ShoppingItem, "ingredientId" | "amount" | "packsOverride">): number {
   if (item.packsOverride != null) return Math.max(1, item.packsOverride);
   const ing = INGREDIENT_BY_ID[item.ingredientId];
-  return Math.max(1, Math.ceil(item.amount / ing.pack.size - 1e-9));
+  // Cap at 6 packs: free-text recipe quantities can be noisy.
+  return Math.min(6, Math.max(1, Math.ceil(item.amount / ing.pack.size - 1e-9)));
 }
 
 /** Assumptions for valuing a trip. Shown in the UI so the trade-off is transparent. */
@@ -41,6 +43,10 @@ export interface StoreQuote {
   complete: boolean;
   /** Round-trip value of travel to just this store. */
   tripCost: number;
+  /** Estimated quality/freshness of this basket, 0–10 (heuristic by store type). */
+  quality: number;
+  /** Specialty items here that this store specialises in. */
+  nicheMatches: number;
 }
 
 export interface PlanStop {
@@ -61,6 +67,10 @@ export interface ShoppingPlan {
   /** Items no store in range carries. */
   unavailable: string[];
   route: LatLng[];
+  /** Cost-weighted quality of what you'd buy, 0–10. */
+  quality: number;
+  /** Share of specialty items bought at a matching specialty grocer, 0–1 (1 if none). */
+  authenticity: number;
 }
 
 export interface Comparison {
@@ -119,8 +129,37 @@ function tripCostOf(routeKm: number, minutes: number, stops: number) {
   return routeKm * TRIP_COST.perKm + minutes * TRIP_COST.perMinute + Math.max(0, stops - 1) * TRIP_COST.perExtraStop;
 }
 
-function scorePlan(priority: Priority, itemsTotal: number, tripCost: number, _minutes: number, routeKm: number) {
+/** Quality (0–1) of buying this ingredient at this store. Heuristic by store type. */
+export function qualityOf(store: Store, ingredientId: string): number {
+  const ing = INGREDIENT_BY_ID[ingredientId];
+  const k = KINDS[store.kind];
+  if (!ing) return k.quality.all;
+  if (ing.niche) return k.niche === ing.niche ? 1 : k.niche ? 0.62 : store.kind === "premium" ? 0.7 : 0.55;
+  return k.quality[ing.category] ?? k.quality.all;
+}
+const nicheMatch = (store: Store, ingredientId: string) => {
+  const n = INGREDIENT_BY_ID[ingredientId]?.niche;
+  return !!n && KINDS[store.kind].niche === n;
+};
+
+/** Price as the active priority "feels" it, used to decide where each item is bought. */
+function effectivePrice(priority: Priority, store: Store, ingredientId: string, price: number) {
+  if (priority === "quality") return price * (1.45 - 0.9 * qualityOf(store, ingredientId));
+  if (priority === "authentic" && INGREDIENT_BY_ID[ingredientId]?.niche) return price * (nicheMatch(store, ingredientId) ? 0.55 : 1.25);
+  return price;
+}
+
+function scorePlan(priority: Priority, itemsTotal: number, tripCost: number, minutes: number, routeKm: number, stops = 1, quality = 7, authenticity = 1) {
   switch (priority) {
+    case "quality":
+      // Willing to pay more for fresher/better food: up to ~45% "discount" for top quality.
+      return itemsTotal * (1.45 - 0.9 * (quality / 10)) + 0.5 * tripCost;
+    case "one_stop":
+      // Fewest stops and least hassle; price only matters a little.
+      return (stops - 1) * 30 + minutes * 0.6 + itemsTotal * 0.25;
+    case "authentic":
+      // Buy specialty ingredients where they're the real thing.
+      return itemsTotal + 0.5 * tripCost + (1 - authenticity) * 30 + (10 - quality) * 0.5;
     case "price":
       // Mostly price, but don't send someone across the city to save a dime.
       return itemsTotal + 0.5 * tripCost;
@@ -148,7 +187,15 @@ function pickCandidates(
   const missPenalty = (q: StoreQuote) =>
     q.missing.reduce((s, id) => s + (cheapest[id]?.unitPrice ?? 5) * 1.6, 0);
   const single = (q: StoreQuote) =>
-    priority === "distance" ? q.distanceKm * 10 + missPenalty(q) * 0.2 : q.subtotal + missPenalty(q) + (priority === "price" ? 0.5 : 1) * q.tripCost;
+    priority === "distance"
+      ? q.distanceKm * 10 + missPenalty(q) * 0.2
+      : priority === "one_stop"
+        ? missPenalty(q) * 3 + q.travel.minutes
+        : priority === "quality"
+          ? (q.subtotal + missPenalty(q)) * (1.45 - 0.09 * q.quality) + 0.5 * q.tripCost
+          : priority === "authentic"
+            ? q.subtotal + missPenalty(q) - q.nicheMatches * 8 + 0.5 * q.tripCost
+            : q.subtotal + missPenalty(q) + (priority === "price" ? 0.5 : 1) * q.tripCost;
   const picked = new Map<string, Store>();
   const add = (s?: Store) => s && picked.size < MAX_TRIP_CANDIDATES && picked.set(s.id, s);
   if (forced) add(quotes.find((q) => q.store.id === forced)?.store);
@@ -208,7 +255,11 @@ export function compareStores(input: CompareInput): Comparison {
     const subtotal = round2(lines.reduce((s, l) => s + l.total, 0));
     const travel = travelEstimate(distanceKm);
     const r = routeFor(input.origin, [store]);
+    const qSum = lines.reduce((s, l) => s + qualityOf(store, l.ingredientId) * Math.max(0.5, l.total), 0);
+    const qW = lines.reduce((s, l) => s + Math.max(0.5, l.total), 0);
     return {
+      quality: qW ? Math.round((qSum / qW) * 100) / 10 : 0,
+      nicheMatches: lines.filter((l) => nicheMatch(store, l.ingredientId)).length,
       store,
       distanceKm,
       travel,
@@ -252,9 +303,15 @@ export function compareStores(input: CompareInput): Comparison {
         if (forced && forcedPrice) {
           choice = { store: stops.get(forced)!.store, price: forcedPrice.price, onSale: forcedPrice.onSale };
         } else {
+          let bestEff = Infinity;
           for (const s of combo) {
             const p = priceOf(s.id, it.ingredientId);
-            if (p && (!choice || p.price < choice.price)) choice = { store: s, price: p.price, onSale: p.onSale };
+            if (!p) continue;
+            const eff = effectivePrice(input.priority, s, it.ingredientId, p.price);
+            if (eff < bestEff) {
+              bestEff = eff;
+              choice = { store: s, price: p.price, onSale: p.onSale };
+            }
           }
         }
         if (!choice) {
@@ -272,7 +329,22 @@ export function compareStores(input: CompareInput): Comparison {
       const orderedStops = r.order.map((st) => used.find((u) => u.store.id === st.id)!);
       const itemsTotal = round2(used.reduce((a, s) => a + s.subtotal, 0));
       const tripCost = round2(tripCostOf(r.roadKm, r.minutes, used.length));
+      let qNum = 0, qDen = 0, nicheItems = 0, nicheHits = 0;
+      for (const st of used)
+        for (const l of st.items) {
+          const w = Math.max(0.5, l.total);
+          qNum += qualityOf(st.store, l.ingredientId) * w;
+          qDen += w;
+          if (INGREDIENT_BY_ID[l.ingredientId]?.niche) {
+            nicheItems++;
+            if (nicheMatch(st.store, l.ingredientId)) nicheHits++;
+          }
+        }
+      const quality = qDen ? Math.round((qNum / qDen) * 100) / 10 : 0;
+      const authenticity = nicheItems ? nicheHits / nicheItems : 1;
       plans.push({
+        quality,
+        authenticity,
         kind: used.length === 1 ? "single" : "split",
         stops: orderedStops,
         itemsTotal,
@@ -280,7 +352,7 @@ export function compareStores(input: CompareInput): Comparison {
         routeMinutes: r.minutes,
         mode: r.mode,
         tripCost,
-        score: scorePlan(input.priority, itemsTotal, tripCost, r.minutes, r.roadKm),
+        score: scorePlan(input.priority, itemsTotal, tripCost, r.minutes, r.roadKm, used.length, quality, authenticity),
         unavailable,
         route: [input.origin, ...r.order.map((s) => s.location), input.origin],
       });
@@ -300,7 +372,7 @@ export function compareStores(input: CompareInput): Comparison {
     const extraMinutes = cheapestSplit.routeMinutes - bestSingle.routeMinutes;
     // Judge the extra trip with the same weighting as the active priority.
     const worthIt = savings > 0.01 && cheapestSplit.score < bestSingle.score;
-    const lens = input.priority === "price" ? " on a price-first trip" : input.priority === "distance" ? " when travel time matters most" : "";
+    const lens = ({ price: " on a price-first trip", distance: " when travel time matters most", one_stop: " when you want one stop", quality: " when quality matters", authentic: " for authentic ingredients", balanced: "" } as Record<Priority, string>)[input.priority];
     const names = cheapestSplit.stops.map((s) => s.store.name).join(" + ");
     splitVerdict = {
       savings,
@@ -327,6 +399,9 @@ export function compareStores(input: CompareInput): Comparison {
     if (input.priority === "distance") return a.distanceKm - b.distanceKm;
     if (a.complete !== b.complete) return a.complete ? -1 : 1;
     if (input.priority === "price") return a.subtotal - b.subtotal;
+    if (input.priority === "quality") return b.quality - a.quality || a.subtotal - b.subtotal;
+    if (input.priority === "one_stop") return a.travel.minutes - b.travel.minutes;
+    if (input.priority === "authentic") return b.nicheMatches - a.nicheMatches || a.subtotal - b.subtotal;
     return a.subtotal + a.tripCost - (b.subtotal + b.tripCost);
   });
 

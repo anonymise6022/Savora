@@ -1,17 +1,16 @@
 /**
- * VoiceOS ⇄ browser bridge (Vite dev/preview middleware).
+ * VoiceOS ⇄ browser bridge — shared by the Vite dev server and the production
+ * server (server/index.ts).
  *
- * VoiceOS can reach Merket's tools two ways, both defined by the same manifest
- * (voiceos-integration/voiceos.integration.json):
+ * VoiceOS reaches Merket's tools (defined in voiceos-integration/voiceos.integration.json):
+ *  1. MCP over HTTP:  /mcp            (local dev; the "default" session)
+ *                     /mcp/<code>     (deployed: one pairing code per browser)
+ *  2. MCP over stdio via voiceos-integration/server.ts → POST /api/voiceos/command
  *
- *  1. MCP over HTTP at  http://localhost:5173/mcp   ← paste this URL into VoiceOS
- *     (Apps → Custom → Create → "paste an MCP server URL").
- *  2. MCP over stdio via voiceos-integration/server.ts (folder install), which
- *     POSTs each call to /api/voiceos/command.
- *
- * Either way the call is pushed to the open Merket tab over Server-Sent Events;
- * the tab applies it to the live app state and POSTs the result back, and that
- * result is returned to VoiceOS (data to narrate + a notch glance card).
+ * Each call is pushed over Server-Sent Events to the browser tab(s) paired with
+ * that session; the tab applies it to live app state and posts the result back,
+ * which is returned to VoiceOS (data to narrate + a notch glance card).
+ * Pairing keeps one person's VoiceOS from driving someone else's tab on a public URL.
  */
 import type { Plugin, Connect } from "vite";
 import type { IncomingMessage, ServerResponse } from "node:http";
@@ -27,86 +26,102 @@ type ManifestTool = { name: string; title?: string; description: string; inputSc
 type AppReply =
   | { ok: true; say: string; data: Record<string, unknown>; glance: Record<string, unknown>[] }
   | { ok: false; error: string; data?: Record<string, unknown> };
+type Session = { clients: Set<ServerResponse>; stdioSeen: number; httpSeen: number; info: Record<string, unknown> };
 
 const COMMAND_TIMEOUT_MS = 12_000;
 const HEARTBEAT_FRESH_MS = 15_000;
 /** VoiceOS talks to HTTP MCP servers on demand, so count recent contact as linked. */
 const HTTP_MCP_FRESH_MS = 12 * 60 * 60_000;
+const DEFAULT_SESSION = "default";
+const SESSION_RE = /^[a-z0-9]{4,32}$/;
 const MANIFEST_PATH = fileURLToPath(new URL("../voiceos-integration/voiceos.integration.json", import.meta.url));
-/** Remembers the last VoiceOS contact so a dev-server restart doesn't show "not linked". */
+/** Remembers the last VoiceOS contact per session so a server restart doesn't show "not linked". */
 const LINK_STATE = fileURLToPath(new URL("../node_modules/.cache/merket-voiceos-link.json", import.meta.url));
-function loadLink(): { at: number; info: Record<string, unknown> } {
-  try {
-    return existsSync(LINK_STATE) ? JSON.parse(readFileSync(LINK_STATE, "utf8")) : { at: 0, info: {} };
-  } catch {
-    return { at: 0, info: {} };
-  }
-}
-function saveLink(at: number, info: Record<string, unknown>) {
-  try {
-    mkdirSync(fileURLToPath(new URL("../node_modules/.cache/", import.meta.url)), { recursive: true });
-    writeFileSync(LINK_STATE, JSON.stringify({ at, info }));
-  } catch {
-    /* non-critical */
-  }
-}
 
 function loadTools(): ManifestTool[] {
   return (JSON.parse(readFileSync(MANIFEST_PATH, "utf8")) as { tools: ManifestTool[] }).tools;
 }
 
-export function voiceosBridge(): Plugin {
-  const clients = new Set<ServerResponse>();
+export function createBridge() {
+  const sessions = new Map<string, Session>();
   const pending = new Map<string, Pending>();
-  let integrationLastSeen = 0;
-  const remembered = loadLink();
-  let httpMcpLastSeen = remembered.info.client === "voiceos" ? remembered.at : 0;
-  let integrationInfo: Record<string, unknown> = httpMcpLastSeen ? remembered.info : {};
 
-  function status() {
+  const remembered: Record<string, { at: number; info: Record<string, unknown> }> = (() => {
+    try {
+      const raw = existsSync(LINK_STATE) ? JSON.parse(readFileSync(LINK_STATE, "utf8")) : {};
+      return raw && typeof raw === "object" && !("at" in raw) ? raw : {};
+    } catch {
+      return {};
+    }
+  })();
+  const saveLinks = () => {
+    try {
+      mkdirSync(fileURLToPath(new URL("../node_modules/.cache/", import.meta.url)), { recursive: true });
+      const out: typeof remembered = {};
+      for (const [id, s] of sessions) if (s.httpSeen && s.info.client === "voiceos") out[id] = { at: s.httpSeen, info: s.info };
+      writeFileSync(LINK_STATE, JSON.stringify(out));
+    } catch {
+      /* non-critical */
+    }
+  };
+
+  function session(id: string): Session {
+    let s = sessions.get(id);
+    if (!s) {
+      const r = remembered[id];
+      s = { clients: new Set(), stdioSeen: 0, httpSeen: r?.info?.client === "voiceos" ? r.at : 0, info: r?.info ?? {} };
+      sessions.set(id, s);
+    }
+    return s;
+  }
+
+  function status(id: string) {
+    const s = session(id);
     const now = Date.now();
-    const viaStdio = now - integrationLastSeen < HEARTBEAT_FRESH_MS;
-    const viaHttp = now - httpMcpLastSeen < HTTP_MCP_FRESH_MS && integrationInfo.client === "voiceos";
+    const viaStdio = now - s.stdioSeen < HEARTBEAT_FRESH_MS;
+    const viaHttp = now - s.httpSeen < HTTP_MCP_FRESH_MS && s.info.client === "voiceos";
     return {
+      session: id,
       integrationLinked: viaStdio || viaHttp,
       via: viaStdio ? "stdio" : viaHttp ? "http" : null,
-      integrationLastSeen: Math.max(integrationLastSeen, httpMcpLastSeen) || null,
-      integrationInfo,
-      browsers: clients.size,
+      integrationLastSeen: Math.max(s.stdioSeen, s.httpSeen) || null,
+      integrationInfo: s.info,
+      browsers: s.clients.size,
     };
   }
 
-  function broadcast(event: string, data: unknown) {
+  function broadcast(id: string, event: string, data: unknown) {
     const frame = `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`;
-    for (const res of clients) res.write(frame);
+    for (const res of session(id).clients) res.write(frame);
   }
 
-  /** Send a tool call to the open Merket tab and wait for its result. */
-  async function dispatch(tool: string, args: Record<string, unknown>): Promise<AppReply> {
-    if (clients.size === 0) {
-      return { ok: false, error: "Merket isn't open in a browser. Open http://localhost:5173 and try again." };
+  /** Send a tool call to the paired Merket tab(s) and wait for the result. */
+  async function dispatch(id: string, tool: string, args: Record<string, unknown>): Promise<AppReply> {
+    if (session(id).clients.size === 0) {
+      return { ok: false, error: "Merket isn't open in your browser right now. Open it, then ask again." };
     }
-    const id = randomUUID();
+    const reqId = randomUUID();
     return new Promise<AppReply>((resolve) => {
       const timer = setTimeout(() => {
-        pending.delete(id);
+        pending.delete(reqId);
         resolve({ ok: false, error: "Merket didn't respond in time. Is the tab still open?" });
       }, COMMAND_TIMEOUT_MS);
-      pending.set(id, { resolve: (p) => resolve(p as AppReply), timer });
-      broadcast("command", { id, tool, args, at: Date.now() });
+      pending.set(reqId, { resolve: (p) => resolve(p as AppReply), timer });
+      broadcast(id, "command", { id: reqId, tool, args, at: Date.now() });
     });
   }
 
-  function markHttpContact(client?: string) {
-    const was = status().integrationLinked;
-    httpMcpLastSeen = Date.now();
-    integrationInfo = { integration: "com.merket.grocery", transport: "http", client: client ?? integrationInfo.client ?? "unknown" };
-    if (integrationInfo.client === "voiceos") saveLink(httpMcpLastSeen, integrationInfo);
-    if (!was) broadcast("status", status());
+  function markHttpContact(id: string, client?: string) {
+    const s = session(id);
+    const was = status(id).integrationLinked;
+    s.httpSeen = Date.now();
+    s.info = { integration: "com.merket.grocery", transport: "http", client: client ?? s.info.client ?? "unknown" };
+    if (s.info.client === "voiceos") saveLinks();
+    if (!was) broadcast(id, "status", status(id));
   }
 
   /** A fresh MCP server per HTTP request (stateless Streamable HTTP mode). */
-  function makeMcpServer() {
+  function makeMcpServer(id: string) {
     const tools = loadTools();
     const names = new Set(tools.map((t) => t.name));
     const server = new Server({ name: "merket", version: "1.0.0" }, { capabilities: { tools: {} } });
@@ -116,7 +131,7 @@ export function voiceosBridge(): Plugin {
     server.setRequestHandler(CallToolRequestSchema, async (req) => {
       const { name } = req.params;
       if (!names.has(name)) throw new Error(`Unknown tool ${name}`);
-      const reply = await dispatch(name, (req.params.arguments ?? {}) as Record<string, unknown>);
+      const reply = await dispatch(id, name, (req.params.arguments ?? {}) as Record<string, unknown>);
       if (!reply.ok) {
         const glance = { _voiceos_glance: { blocks: [{ type: "header", icon: "x", title: reply.error.slice(0, 60) }] } };
         return { isError: true, content: [{ type: "text" as const, text: JSON.stringify({ error: reply.error, ...(reply.data ?? {}), ...glance }) }] };
@@ -153,17 +168,22 @@ export function voiceosBridge(): Plugin {
     res.end(JSON.stringify(data));
   }
 
-  const middleware: Connect.NextHandleFunction = async (req, res, next) => {
-    const url = req.url?.split("?")[0] ?? "";
+  const sessionFrom = (raw: string | null | undefined) => (raw && SESSION_RE.test(raw) ? raw : DEFAULT_SESSION);
 
-    // ---- MCP over HTTP (Streamable HTTP, stateless) -------------------------
-    if (url === "/mcp" || url === "/mcp/") {
+  const middleware: Connect.NextHandleFunction = async (req, res, next) => {
+    const u = new URL(req.url ?? "/", "http://x");
+    const path = u.pathname;
+
+    // ---- MCP over HTTP (Streamable HTTP, stateless) ----------------------------
+    const mcp = path.match(/^\/mcp(?:\/([a-z0-9]{4,32}))?\/?$/);
+    if (mcp) {
+      const id = sessionFrom(mcp[1]);
       try {
         if (req.method === "POST") {
           const body = await readJson(req);
           const client = body?.method === "initialize" ? body?.params?.clientInfo?.name : undefined;
-          markHttpContact(client);
-          const server = makeMcpServer();
+          markHttpContact(id, client);
+          const server = makeMcpServer(id);
           const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });
           res.on("close", () => {
             void transport.close();
@@ -173,7 +193,6 @@ export function voiceosBridge(): Plugin {
           await transport.handleRequest(req, res, body);
           return;
         }
-        // Stateless mode: no standalone SSE stream or session teardown.
         res.statusCode = 405;
         res.setHeader("Allow", "POST");
         res.setHeader("Content-Type", "application/json");
@@ -185,45 +204,50 @@ export function voiceosBridge(): Plugin {
       }
     }
 
-    if (!url.startsWith("/api/voiceos/")) return next();
+    if (!path.startsWith("/api/voiceos/")) return next();
+    const id = sessionFrom(u.searchParams.get("session"));
 
     try {
-      // Browser subscribes to VoiceOS commands.
-      if (url === "/api/voiceos/events" && req.method === "GET") {
-        res.writeHead(200, { "Content-Type": "text/event-stream", "Cache-Control": "no-cache, no-transform", Connection: "keep-alive" });
-        res.write(`event: status\ndata: ${JSON.stringify(status())}\n\n`);
-        clients.add(res);
+      // Browser subscribes to its session's VoiceOS commands.
+      if (path === "/api/voiceos/events" && req.method === "GET") {
+        res.writeHead(200, { "Content-Type": "text/event-stream", "Cache-Control": "no-cache, no-transform", Connection: "keep-alive", "X-Accel-Buffering": "no" });
+        res.write(`event: status\ndata: ${JSON.stringify(status(id))}\n\n`);
+        const s = session(id);
+        s.clients.add(res);
         const ka = setInterval(() => res.write(`: keepalive\n\n`), 15_000);
         req.on("close", () => {
           clearInterval(ka);
-          clients.delete(res);
+          s.clients.delete(res);
         });
         return;
       }
 
-      if (url === "/api/voiceos/status" && req.method === "GET") return send(res, 200, status());
+      if (path === "/api/voiceos/status" && req.method === "GET") return send(res, 200, status(id));
 
       // The stdio MCP server pings this so the UI can show "VoiceOS linked".
-      if (url === "/api/voiceos/heartbeat" && req.method === "POST") {
+      if (path === "/api/voiceos/heartbeat" && req.method === "POST") {
         const body = (await readJson(req)) ?? {};
-        const wasLinked = status().integrationLinked;
-        integrationLastSeen = Date.now();
-        integrationInfo = typeof body === "object" && body ? body : {};
-        if (!wasLinked) broadcast("status", status());
-        return send(res, 200, { ok: true, browsers: clients.size });
+        const sid = sessionFrom(body?.session ?? u.searchParams.get("session"));
+        const s = session(sid);
+        const wasLinked = status(sid).integrationLinked;
+        s.stdioSeen = Date.now();
+        s.info = typeof body === "object" && body ? body : {};
+        if (!wasLinked) broadcast(sid, "status", status(sid));
+        return send(res, 200, { ok: true, browsers: s.clients.size });
       }
 
       // A VoiceOS tool call relayed by the stdio MCP server.
-      if (url === "/api/voiceos/command" && req.method === "POST") {
+      if (path === "/api/voiceos/command" && req.method === "POST") {
         const body = (await readJson(req)) ?? {};
-        integrationLastSeen = Date.now();
+        const sid = sessionFrom(body?.session ?? u.searchParams.get("session"));
+        session(sid).stdioSeen = Date.now();
         if (typeof body?.tool !== "string") return send(res, 400, { ok: false, error: "Missing tool name." });
-        const result = await dispatch(body.tool, body.args ?? {});
-        return send(res, !result.ok && clients.size === 0 ? 503 : 200, result);
+        const result = await dispatch(sid, body.tool, body.args ?? {});
+        return send(res, !result.ok && session(sid).clients.size === 0 ? 503 : 200, result);
       }
 
       // Browser returns the outcome of a command.
-      if (url === "/api/voiceos/result" && req.method === "POST") {
+      if (path === "/api/voiceos/result" && req.method === "POST") {
         const body = (await readJson(req)) ?? {};
         const p = pending.get(body?.id);
         if (p) {
@@ -240,13 +264,19 @@ export function voiceosBridge(): Plugin {
     }
   };
 
+  return { middleware };
+}
+
+/** Vite plugin wrapper (dev + `vite preview`). */
+export function voiceosBridge(): Plugin {
+  const bridge = createBridge();
   return {
     name: "merket-voiceos-bridge",
     configureServer(server) {
-      server.middlewares.use(middleware);
+      server.middlewares.use(bridge.middleware);
     },
     configurePreviewServer(server) {
-      server.middlewares.use(middleware);
+      server.middlewares.use(bridge.middleware);
     },
   };
 }

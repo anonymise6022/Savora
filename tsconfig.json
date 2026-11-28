@@ -15,5 +15,5 @@
     "noUnusedParameters": true,
     "types": ["node"]
   },
-  "include": ["src", "scripts", "vite.config.ts", "bridge"]
+  "include": ["src", "scripts", "vite.config.ts", "bridge", "server"]
 }

@@ -35,7 +35,7 @@ run({ tool: "merket_another_store", args: {} });
 run({ tool: "merket_shopping_list", args: { action: "add_all" } });
 run({ tool: "merket_show_recipe", args: {} });
 run({ tool: "merket_meal_plan", args: { days: 3, budget: 30 } });
-run({ tool: "merket_plan_meal", args: { meal: "lasagna" } }, false);
+run({ tool: "merket_plan_meal", args: { meal: "lasagna" } }); // unknown dish → "putting together a recipe" (no dead end)
 run({ tool: "merket_edit_ingredients", args: { add: ["onion"] } });
 
 console.log(failures ? `\n${failures} failure(s)` : "\nAll scenario steps behaved as expected.");

@@ -35,8 +35,8 @@ body {
     linear-gradient(180deg, rgba(255, 255, 255, 0.08), transparent 18%),
     linear-gradient(135deg, rgba(255, 255, 255, 0.14) 0%, rgba(255, 255, 255, 0.05) 38%, rgba(255, 255, 255, 0.02) 100%),
     rgba(22, 18, 14, 0.56);
-  backdrop-filter: blur(26px) saturate(185%) brightness(1.05);
   -webkit-backdrop-filter: blur(26px) saturate(185%) brightness(1.05);
+  backdrop-filter: blur(26px) saturate(185%) brightness(1.05);
   border: 1px solid rgba(255, 255, 255, 0.16);
   box-shadow:
     0 24px 60px -18px rgba(0, 0, 0, 0.55),
@@ -48,8 +48,8 @@ body {
   background: linear-gradient(160deg, rgba(255, 255, 255, 0.09), rgba(255, 255, 255, 0.03));
   border: 1px solid rgba(255, 255, 255, 0.11);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
-  backdrop-filter: blur(10px) saturate(150%);
   -webkit-backdrop-filter: blur(10px) saturate(150%);
+  backdrop-filter: blur(10px) saturate(150%);
 }
 .hairline {
   border-color: rgba(255, 255, 255, 0.06);

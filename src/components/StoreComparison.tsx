@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import clsx from "clsx";
-import { Car, Footprints, Info, Scale, Store as StoreIcon } from "lucide-react";
+import { Car, Footprints, Info, Scale, Store as StoreIcon, Star, BadgeDollarSign, MapPin, Gauge, Sparkles, ShoppingBag, Globe2 } from "lucide-react";
 import { useApp } from "../state/AppStore";
 import type { Priority, StoreKind } from "../core/types";
 import { TRIP_COST } from "../core/engine/pricing";
@@ -9,7 +9,16 @@ import { PRICE_DATA } from "../core/data/prices";
 import { DIRECTORY_META } from "../core/data/stores";
 import { haversineKm } from "../core/engine/geo";
 import { STORES } from "../core/data/stores";
-import { Badge, money, Section, Segmented } from "./ui";
+import { Badge, money, Section } from "./ui";
+
+const PRIORITIES: { value: Priority; label: string; hint: string; icon: typeof Star }[] = [
+  { value: "price", label: "Cheapest", hint: "lowest total", icon: BadgeDollarSign },
+  { value: "balanced", label: "Balanced", hint: "price + travel", icon: Gauge },
+  { value: "distance", label: "Closest", hint: "least travel", icon: MapPin },
+  { value: "quality", label: "Quality", hint: "freshest picks", icon: Sparkles },
+  { value: "one_stop", label: "One stop", hint: "fewest stores", icon: ShoppingBag },
+  { value: "authentic", label: "Authentic", hint: "specialty grocers", icon: Globe2 },
+];
 
 export function StoreComparison() {
   const { state, derived, run } = useApp();
@@ -46,19 +55,27 @@ export function StoreComparison() {
     <Section
       title="Compare stores"
       icon={<StoreIcon className="h-3.5 w-3.5" />}
-      action={
-        <Segmented<Priority>
-          size="sm"
-          value={state.priority}
-          onChange={(p) => run({ tool: "merket_set_preferences", args: { priority: p } }, "ui")}
-          options={[
-            { value: "price", label: "Cheapest" },
-            { value: "distance", label: "Closest" },
-            { value: "balanced", label: "Balanced" },
-          ]}
-        />
-      }
     >
+      {/* What to optimise for */}
+      <div className="mb-3 grid grid-cols-3 gap-1.5">
+        {PRIORITIES.map((p) => (
+          <button
+            key={p.value}
+            onClick={() => run({ tool: "merket_set_preferences", args: { priority: p.value } }, "ui")}
+            title={p.hint}
+            className={clsx(
+              "flex flex-col items-start rounded-xl px-2.5 py-2 text-left transition ring-1",
+              state.priority === p.value ? "bg-white/[0.16] text-white ring-white/30" : "bg-white/[0.04] text-white/65 ring-white/[0.06] hover:bg-white/[0.08]",
+            )}
+          >
+            <span className="flex items-center gap-1.5 text-[12.5px] font-semibold">
+              <p.icon className="h-3.5 w-3.5" /> {p.label}
+            </span>
+            <span className="text-[10.5px] text-white/45">{p.hint}</span>
+          </button>
+        ))}
+      </div>
+
       {/* Store-type filter */}
       <div className="-mx-1 mb-3 flex gap-1.5 overflow-x-auto px-1 pb-1 scroll-thin">
         <Chip on={!active.size} onClick={() => toggleKind(null)}>
@@ -105,6 +122,10 @@ export function StoreComparison() {
                       </span>
                       <span className={clsx("shrink-0", !q.complete && "text-amber")}>
                         {q.available}/{q.total}
+                      </span>
+                      <span className="inline-flex shrink-0 items-center gap-0.5" title="Estimated quality / freshness (by store type)">
+                        <Star className="h-3 w-3" />
+                        {q.quality.toFixed(1)}
                       </span>
                     </div>
                   </div>

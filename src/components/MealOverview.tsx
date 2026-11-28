@@ -20,11 +20,18 @@ export function MealOverview() {
       <div className="relative">
         <div className="mb-2 flex flex-wrap items-center gap-1.5">
           <Badge tone="good">{recipe.difficulty}</Badge>
+          <Badge>{recipe.cuisine}</Badge>
           {recipe.tags.slice(0, 2).map((t) => (
             <Badge key={t}>{t}</Badge>
           ))}
         </div>
-        <h1 className="text-[28px] font-semibold leading-tight tracking-tight text-white">{recipe.name}</h1>
+        <div className="flex items-start gap-3">
+          <div className="min-w-0 flex-1">
+            <h1 className="text-[28px] font-semibold leading-tight tracking-tight text-white">{recipe.name}</h1>
+            {recipe.nativeName && <div className="text-[14px] text-white/60">{recipe.nativeName}</div>}
+          </div>
+          {recipe.image && <img src={`${recipe.image}/small`} alt="" className="h-16 w-16 shrink-0 rounded-2xl object-cover ring-1 ring-white/15" />}
+        </div>
         <p className="mt-1.5 text-[13.5px] leading-relaxed text-white/60">{recipe.description}</p>
 
         <div className="mt-4 grid grid-cols-2 gap-2">

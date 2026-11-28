@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
-import * as maplibregl from "maplibre-gl";
+import maplibregl from "./maplibre";
 import "maplibre-gl/dist/maplibre-gl.css";
-import { add3dBuildings, colorizeMap, MAP_STYLE } from "./GroceryMap";
+import { add3dBuildings, colorizeMap, keepBuildingsToHorizon, MAP_STYLE } from "./GroceryMap";
 import type { LatLng } from "../core/types";
 
 /** Atmospheric, slowly orbiting 3D city behind the landing screen. */
@@ -23,6 +23,7 @@ export function BackdropMap({ center }: { center: LatLng }) {
     map.on("load", () => {
       colorizeMap(map);
       add3dBuildings(map, true);
+      keepBuildingsToHorizon(map);
       const spin = () => {
         map.setBearing(map.getBearing() + 0.025);
         raf = requestAnimationFrame(spin);

@@ -3,13 +3,15 @@ import clsx from "clsx";
 import { Check, ChefHat, Clock, Lightbulb } from "lucide-react";
 import { useApp } from "../state/AppStore";
 import { getIngredient } from "../core/data/ingredients";
-import { EmptyHint, Section } from "./ui";
+import { Section } from "./ui";
+import { RecipeBrowser } from "./RecipeBrowser";
+import { ExternalLink, PlayCircle } from "lucide-react";
 
 export function RecipeView() {
   const { state, derived } = useApp();
   const recipe = derived.recipe;
   const [done, setDone] = useState<Record<string, boolean>>({});
-  if (!recipe) return <EmptyHint>Ask VoiceOS for a meal, then say “show me how to make this”.</EmptyHint>;
+  if (!recipe) return <RecipeBrowser />;
 
   const key = (i: number) => `${recipe.id}:${i}`;
   const progress = recipe.steps.filter((_, i) => done[key(i)]).length;
@@ -20,14 +22,33 @@ export function RecipeView() {
         <div className="flex items-center gap-2 text-[12px] font-semibold uppercase tracking-[0.12em] text-white/45">
           <ChefHat className="h-3.5 w-3.5" /> Beginner recipe
         </div>
+        {recipe.image && <img src={recipe.image} alt="" className="mb-3 mt-2 h-40 w-full rounded-2xl object-cover ring-1 ring-white/10" />}
         <h1 className="mt-1 text-[26px] font-semibold tracking-tight text-white">{recipe.name}</h1>
+        {recipe.nativeName && <div className="text-[14px] text-white/55">{recipe.nativeName}</div>}
         <div className="mt-1 flex items-center gap-3 text-[13px] text-white/55">
           <span className="inline-flex items-center gap-1">
             <Clock className="h-3.5 w-3.5" /> {recipe.prepMinutes + recipe.cookMinutes} min
           </span>
           <span>Serves {state.servings}</span>
           <span>{recipe.difficulty}</span>
+          <span>{recipe.cuisine}</span>
         </div>
+        {(recipe.sourceUrl || recipe.videoUrl || recipe.origin !== "curated") && (
+          <div className="mt-2 flex flex-wrap items-center gap-3 text-[12px] text-white/50">
+            {recipe.origin === "mealdb" && <span>Recipe: TheMealDB</span>}
+            {recipe.origin === "custom" && <span>Recipe written by VoiceOS</span>}
+            {recipe.sourceUrl && (
+              <a href={recipe.sourceUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 hover:text-white">
+                <ExternalLink className="h-3 w-3" /> Original
+              </a>
+            )}
+            {recipe.videoUrl && (
+              <a href={recipe.videoUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 hover:text-white">
+                <PlayCircle className="h-3 w-3" /> Video
+              </a>
+            )}
+          </div>
+        )}
         <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-white/10">
           <div className="h-full rounded-full bg-mint transition-all" style={{ width: `${(progress / recipe.steps.length) * 100}%` }} />
         </div>
@@ -83,6 +104,7 @@ export function RecipeView() {
         </ol>
       </Section>
 
+      <RecipeBrowser />
       {recipe.tips?.length ? (
         <Section title="Tips" icon={<Lightbulb className="h-3.5 w-3.5" />}>
           <ul className="space-y-1.5 text-[13px] text-white/65">

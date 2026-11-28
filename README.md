@@ -40,6 +40,15 @@ npm run test:engine         # runs the demo scenario through the pricing engine
 
 ---
 
+## Deploy (Render, free)
+
+[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/anonymise6022/merket/tree/render-deploy)
+
+`render.yaml` defines one **free** Node web service: `npm ci --include=dev && npm run build`, then `npm start` (`server/index.ts` serves the app, the VoiceOS bridge and `/mcp`).
+
+- Each browser gets its own pairing code. Open the site, click **Connect VoiceOS** and paste the link it shows (`https://<your-app>.onrender.com/mcp/<code>`) into VoiceOS → Apps → Custom → Create. That link only controls your own tab.
+- Free plan limits: the service sleeps after about 15 minutes idle, and the first visit after that takes about a minute to wake. 750 free instance-hours per month.
+
 ## How the VoiceOS integration works
 
 VoiceOS is the only voice interface. Merket doesn't use browser speech recognition. VoiceOS listens, transcribes, understands the request, and decides which Merket tool to call. Merket ships a VoiceOS integration built to the official contract: the `voiceos.integration.json` manifest plus a local MCP server, matching what VoiceOS's Integration Studio scaffolds.
@@ -106,6 +115,8 @@ Tool definitions live only in the manifest; `server.ts` serves them straight fro
 | **Store types** | Classified from brand, name and tags: discount, supermarket, premium, warehouse, Asian (Chinese, Korean, Japanese, Filipino, Vietnamese), South Asian, Middle Eastern (Persian, Turkish, Arab, halal), Caribbean and African, Latin, European, produce markets, butchers, bulk and health | Heuristic |
 | **Reference prices** | **Statistics Canada Table 18-10-0245-01**: monthly average retail prices, Ontario (latest month shipped: Sep 2026), for 29 of the 58 ingredients; curated reference estimates for the rest | Official averages |
 | **Per-store prices** | Ontario average × store-type factor (e.g. discount ≈ −10%; South Asian grocers ≈ −38% on spices; Asian grocers ≈ −20% on produce and their specialties) × a small per-store variation | **Estimate, not shelf price** |
+| **Recipes** | 13 hand-written beginner recipes + **791 from TheMealDB** (38 cuisines; free test API, non-commercial/educational use). Anything else: VoiceOS writes a simple recipe and Merket prices it | Real recipes |
+| **Places** | Built-in list of ~120 Ontario cities, towns, Toronto neighbourhoods and campuses ("I live in Markham"), plus OpenStreetMap Nominatim for addresses | Live |
 | **Map** | MapLibre GL + OpenFreeMap vector tiles (2D/3D with extruded buildings), OSRM routing, Nominatim place search, Google Maps and Street View links per store | Live |
 
 Every screen and every voice answer says prices are estimates. Real per-store shelf prices need retailer or flyer-data partnerships. The engine reads prices through a `PriceSource` interface (`src/core/types.ts`), so a feed like that drops in without other changes.
@@ -117,6 +128,8 @@ npm run data:prices          # after downloading the StatCan CSV to scripts/.cac
 npm run data:stores:osm      # OpenStreetMap via Overpass (slow; retries politely)
 npm run data:stores:overture # Overture Maps via DuckDB (needs: pip install duckdb)
 npm run data:stores          # merge + classify → public/data/ontario-stores.json
+npm run data:recipes:fetch   # TheMealDB → scripts/.cache/mealdb.json
+npm run data:recipes         # map ingredients to prices → public/data/recipes.json
 npm run test:directory       # sanity + speed check against the real directory
 ```
 

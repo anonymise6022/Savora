@@ -1,5 +1,5 @@
 import type { LatLng, Recipe } from "../types";
-import { RECIPES, RECIPE_BY_ID } from "../data/recipes";
+import { RECIPES, RECIPE_BY_ID, CURATED_RECIPES } from "../data/recipes";
 import { INGREDIENT_BY_ID, getIngredient } from "../data/ingredients";
 import { SIMULATED_PRICES } from "../data/prices";
 import { compareStores, packsFor, quickBasketCost, storesWithin, type ShoppingItem } from "./pricing";
@@ -136,7 +136,8 @@ type PlanOpts = {
 function planCandidates(opts: PlanOpts): MealPlanResult[] {
   const days = Math.max(1, Math.min(5, Math.round(opts.days)));
   const servings = opts.servingsPerMeal ?? 2;
-  const pool = RECIPES.filter((r) => r.id !== opts.seedRecipeId);
+  // Plans use the hand-written budget recipes (combinations of 800+ would explode).
+  const pool = CURATED_RECIPES.filter((r) => r.id !== opts.seedRecipeId);
   const seed = opts.seedRecipeId ? RECIPE_BY_ID[opts.seedRecipeId] : null;
   const k = seed ? days - 1 : days;
   const combosList = combos(pool, Math.min(k, pool.length)).map((c) => (seed ? [seed, ...c] : c));
@@ -201,8 +202,18 @@ export function suggestMeals(opts: {
   const base = tripTotal(opts.currentItems, opts);
   const have = new Set(opts.currentItems.map((i) => i.ingredientId));
   const out: (MealSuggestion & { rank: number })[] = [];
-  for (const r of RECIPES) {
-    if (r.id === opts.currentRecipeId) continue;
+  // Shortlist by ingredient overlap first (cheap), then price only the best few.
+  const shortlist = RECIPES.filter((r) => r.id !== opts.currentRecipeId && !/dessert/i.test(r.category ?? ""))
+    .map((r) => {
+      const ids = r.ingredients.map((i) => i.id);
+      const overlap = ids.filter((id) => have.has(id)).length;
+      return { r, overlap, extra: ids.length - overlap };
+    })
+    .filter((x) => x.overlap > 0)
+    .sort((a, b) => b.overlap - a.overlap || a.extra - b.extra || (a.r.origin === "curated" ? -1 : 1))
+    .slice(0, 14)
+    .map((x) => x.r);
+  for (const r of shortlist) {
     const add = itemsForRecipe(r, r.servings, opts.excluded);
     const merged = mergeItems(opts.currentItems, add);
     const extraCost = round2(Math.max(0, tripTotal(merged, opts) - base));

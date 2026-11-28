@@ -81,6 +81,9 @@ export function ShoppingPlan() {
             ~{plan.routeMinutes} min {plan.mode === "walk" ? "walk" : "drive"}
           </div>
           <div className="tabular">{plan.routeKm.toFixed(1)} km round trip</div>
+          <div className="tabular">
+            {plan.stops.length} stop{plan.stops.length > 1 ? "s" : ""} · quality {plan.quality.toFixed(1)}/10
+          </div>
         </div>
       </div>
 
@@ -114,10 +117,11 @@ export function ShoppingPlan() {
       </div>
       <div className="mt-2 grid grid-cols-3 gap-2">
         <button
-          onClick={() => run({ tool: "merket_navigate", args: { mode: "walking" } }, "ui")}
+          onClick={() => run({ tool: "merket_navigate", args: { mode: "driving" } }, "ui")}
           className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-white/[0.07] px-3 py-2 text-[12.5px] font-medium text-white/85 ring-1 ring-white/10 hover:bg-white/12"
+          title="See the route inside Merket (walk, drive or transit)"
         >
-          <Footprints className="h-4 w-4" /> Walk / transit
+          <Route className="h-4 w-4" /> Route in app
         </button>
         <button
           onClick={() => run({ tool: "merket_shopping_list", args: { action: "add_all" } }, "ui")}

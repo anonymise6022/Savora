@@ -1,6 +1,6 @@
 export type LatLng = { lat: number; lng: number };
 
-export type Priority = "price" | "distance" | "balanced";
+export type Priority = "price" | "distance" | "balanced" | "quality" | "one_stop" | "authentic";
 export const RADIUS_OPTIONS = [1, 3, 5, 10, 25, 50] as const;
 export type RadiusKm = (typeof RADIUS_OPTIONS)[number];
 
@@ -44,6 +44,8 @@ export interface Ingredient {
   statcan?: { product: string; factor: number };
   /** Specialty item usually cheapest/most available at these stores. */
   niche?: Niche;
+  /** Created automatically from a recipe's ingredient name (price is a category estimate unless `statcan` is set). */
+  auto?: boolean;
   /** Cheaper or dietary substitutes, best first. */
   alternatives?: string[];
   aliases?: string[];
@@ -78,6 +80,12 @@ export interface Recipe {
   /** Staples we assume you already have (not priced). */
   pantry?: string[];
   hue: number; // accent for cards
+  /** Where the recipe comes from. */
+  origin?: "curated" | "mealdb" | "custom";
+  category?: string;
+  image?: string;
+  sourceUrl?: string;
+  videoUrl?: string;
 }
 
 export interface Store {

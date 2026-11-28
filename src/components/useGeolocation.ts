@@ -1,4 +1,4 @@
-import { useEffect, useSyncExternalStore } from "react";
+import { useEffect, useRef, useSyncExternalStore } from "react";
 import { useApp } from "../state/AppStore";
 import { DEMO_LOCATION } from "../core/data/stores";
 
@@ -44,15 +44,18 @@ export function useGeoStatus() {
 let requested = false;
 
 export function useGeolocation() {
-  const { patch } = useApp();
+  const { patch, state } = useApp();
+  const ref = useRef(state);
+  ref.current = state;
   useEffect(() => {
     if (requested) return;
     requested = true;
-    requestGps(patch);
+    // Don't override a place the user chose ("I live in Markham") while GPS was pending.
+    requestGps(patch, () => ref.current.location.source !== "manual");
   }, [patch]);
 }
 
-export function requestGps(patch: ReturnType<typeof useApp>["patch"]) {
+export function requestGps(patch: ReturnType<typeof useApp>["patch"], shouldApply: () => boolean = () => true) {
   if (!("geolocation" in navigator)) {
     set("unsupported", "Location isn't available in this browser — using the demo location.");
     return;
@@ -65,7 +68,8 @@ export function requestGps(patch: ReturnType<typeof useApp>["patch"]) {
         set("outside", "Merket covers Ontario for now — showing a Toronto demo location. Search any Ontario address instead.");
         return;
       }
-      patch({ location: { ...here, label: "Your location", source: "gps" } });
+      if (!shouldApply()) return;
+      patch({ location: { ...here, label: "Your location", source: "gps" }, forcedStoreId: null });
       set("gps", `GPS · ±${Math.round(pos.coords.accuracy)} m`);
     },
     (err) => {

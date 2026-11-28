@@ -2,6 +2,8 @@
   "schemaVersion": 1,
   "order": [
     "merket_plan_meal",
+    "merket_set_location",
+    "merket_find_recipes",
     "merket_get_status",
     "merket_edit_ingredients",
     "merket_suggest_meal",
@@ -11,7 +13,8 @@
     "merket_navigate",
     "merket_shopping_list",
     "merket_show_recipe",
-    "merket_meal_plan"
+    "merket_meal_plan",
+    "merket_go_home"
   ],
   "tools": {
     "merket_plan_meal": {
@@ -63,6 +66,20 @@
       "args": {
         "mode": "driving"
       }
+    },
+    "merket_set_location": {
+      "args": {
+        "place": "Markham"
+      }
+    },
+    "merket_find_recipes": {
+      "args": {
+        "query": "chicken",
+        "cuisine": "Jamaican"
+      }
+    },
+    "merket_go_home": {
+      "args": {}
     }
   }
 }
